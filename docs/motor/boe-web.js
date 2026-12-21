@@ -40,6 +40,17 @@
     document.querySelectorAll('[data-boe-enviar-lista], [data-boe-carpeta], [data-boe-carpeta-err]').forEach(function (e) {
       e.hidden = true; e.style.display = 'none';
     });
+    /* «Descargas automáticas desde GitHub» lee de Google Drive, que la web no tiene: esas descargas ya salen en la lista */
+    var gh = document.getElementById('boe-github');
+    if (gh) { gh.hidden = true; gh.style.display = 'none'; }
+    /* La explicación del panel habla de la ventana del BOE y de Google Drive: en la web la descarga la hace el PC */
+    var nota = document.querySelector('#boe-sesion .sv-boe-head .sv-note');
+    if (nota) {
+      var n = nota.querySelector('[data-draw="sp-revision-n"]');
+      nota.textContent = '';
+      nota.append('Descarga en tu PC, con tu sesión del BOE, de tus ', n || '—',
+        ' subastas en revisión (de todas las provincias) lo que el Portal solo enseña identificado: los documentos (nota simple, catastro, fotos…) y los datos de sus pestañas. Tu PC tiene que estar encendido; si la sesión del BOE ha caducado, se abre Edge en el PC para identificarte. Al terminar, los ves aquí y en la ficha de cada subasta.');
+    }
     var titulo = document.querySelector('[data-boe-descargar]');
     if (titulo) titulo.title = 'Lanza en tu PC (flujo «SeMá BOE» de GitHub) la descarga con tu sesión del BOE de las subastas en revisión';
 

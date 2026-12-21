@@ -40,8 +40,9 @@ html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:
 .web-login .err{margin:0;color:var(--color-bad);font-size:var(--cds-font-size-caption)}
 .web-cargando{padding:3rem;text-align:center;color:var(--color-fg-muted)}
 
-/* Lo que en la web no se puede usar: la descarga con la sesión del BOE y la lista de revisión en Google Drive */
-#boe-sesion,[data-sp-lista-estado],[data-boe-ficha-falta]{display:none!important}
+/* Lo que en la web no se puede usar: la lista de revisión en Google Drive. La descarga con la sesión del BOE sí:
+   su botón lanza el flujo del PC (motor/boe-web.js) */
+[data-sp-lista-estado]{display:none!important}
 /* Quien no es titular ve las marcas, pero no puede ponerlas ni archivar */
 body.solo-lectura .sv-marca-btns,body.solo-lectura [data-sp-marca-error],
 body.solo-lectura button[aria-label^="Archivar la subasta"],body.solo-lectura button[aria-label^="Devolver al análisis"]{display:none!important}
