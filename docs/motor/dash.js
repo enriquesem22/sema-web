@@ -248,6 +248,8 @@
     });
     version++; programar();
   }
+  /* Marcas que pone otro usuario (Supabase Realtime): se recargan solas. */
+  if (A.alCambiarDocs) A.alCambiarDocs(refrescarStores);
   var db = {
     doc: function (path) {
       return {

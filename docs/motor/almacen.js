@@ -27,12 +27,19 @@
         if (!r.ok) { var e = new Error('No está el archivo ' + nombre); e.noEsta = r.status === 404; throw e; }
         return r.text();
       },
+      /* Archivos con subcarpetas (las descargas del BOE: boe/<SUB>/<archivo>), como Blob */
+      leerBinario: async function (ruta) {
+        var r = await fetch('datos-local/' + String(ruta).split('/').map(encodeURIComponent).join('/'), { cache: 'no-cache' });
+        if (!r.ok) throw new Error('No está el archivo ' + ruta);
+        return r.blob();
+      },
       listarDocs: async function (prefijo) {
         var d = leerDocs();
         return Object.keys(d).filter(function (p) { return p.indexOf(prefijo) === 0; }).map(function (p) { return { path: p, data: d[p] }; });
       },
       ponerDoc: async function (path, data) { var d = leerDocs(); d[path] = data; guardarDocs(d); },
-      borrarDoc: async function (path) { var d = leerDocs(); delete d[path]; guardarDocs(d); }
+      borrarDoc: async function (path) { var d = leerDocs(); delete d[path]; guardarDocs(d); },
+      alCambiarDocs: function () {}     /* en modo local no hay otros usuarios */
     };
   }
 
@@ -47,6 +54,24 @@
     }
     async function info(user) { return user ? { email: user.email, editor: await esEditor(user.id) } : null; }
     function fallo(r, que) { if (r.error) throw new Error(que + ': ' + (r.error.message || r.error)); return r.data; }
+
+    /* Realtime: cuando alguien pone o quita una marca, Supabase avisa a las demás pantallas abiertas.
+     * Solo con sesión: el aviso respeta las mismas reglas RLS que la lectura de «docs». */
+    var avisos = [], canal = null;
+    function abrirCanal() {
+      if (canal || !avisos.length) return;
+      canal = sb.channel('docs-cambios')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'docs' }, function (p) {
+          var path = (p.new && p.new.path) || (p.old && p.old.path);
+          if (!path) return;
+          avisos.forEach(function (fn) { try { fn(path); } catch (e) { console.error('[realtime]', e); } });
+        })
+        .subscribe();
+    }
+    function cerrarCanal() { if (canal) { sb.removeChannel(canal); canal = null; } }
+    /* setTimeout: Supabase recomienda no llamar a su cliente dentro de este aviso, para no bloquear la sesión. */
+    sb.auth.onAuthStateChange(function (evento, sesion) { setTimeout(function () { if (sesion) abrirCanal(); else cerrarCanal(); }, 0); });
+
     return {
       modo: 'supabase',
       titular: TITULAR,
@@ -63,6 +88,12 @@
         if (r.error) { var e = new Error('No se ha podido leer ' + nombre + ': ' + (r.error.message || '')); e.noEsta = /not.?found|404/i.test(String(r.error.message || r.error.statusCode || '')); throw e; }
         return r.data.text();
       },
+      /* Archivos de las descargas del BOE (boe/<SUB>/<archivo>), que sube tools/subir_boe.py, como Blob */
+      leerBinario: async function (ruta) {
+        var r = await sb.storage.from(BUCKET).download(ruta);
+        if (r.error) throw new Error('No se ha podido leer ' + ruta + ': ' + (r.error.message || r.error.statusCode || ''));
+        return r.data;
+      },
       listarDocs: async function (prefijo) {
         var r = await sb.from('docs').select('path,data').like('path', prefijo.replace(/[%_\\]/g, '\\$&') + '%').limit(5000);
         return fallo(r, 'No se han podido leer las marcas');
@@ -71,7 +102,11 @@
         var r = await sb.from('docs').upsert({ path: path, data: data, updated_at: new Date().toISOString() });
         fallo(r, 'No se ha podido guardar');
       },
-      borrarDoc: async function (path) { var r = await sb.from('docs').delete().eq('path', path); fallo(r, 'No se ha podido borrar'); }
+      borrarDoc: async function (path) { var r = await sb.from('docs').delete().eq('path', path); fallo(r, 'No se ha podido borrar'); },
+      alCambiarDocs: function (fn) {
+        avisos.push(fn);
+        sb.auth.getSession().then(function (r) { if (r.data && r.data.session) abrirCanal(); });
+      }
     };
   }
 

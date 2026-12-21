@@ -2167,8 +2167,13 @@ window.SPBOE = window.SPBOE || {};
     var m = /^https:\/\/(?:drive|docs)\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]{10,200})(?:[\/?&#]|$)/.exec(String(u || ''));
     return m ? m[1] : null;
   };
+  /* Web propia (sema-web): la copia del archivo en el almacenamiento privado de Supabase («web:boe/<SUB>/<archivo>»),
+     que sube tools/subir_boe.py desde el PC */
+  B.webOk = function (u) { return typeof u === 'string' && /^boe\/SUB-[A-Z0-9]{2,8}-[0-9]{4}-[A-Z0-9]+\/[A-Za-z0-9._-]{1,200}$/.test(u) ? u : null; };
   B.vistaDe = function (x) {
     if (!x) return null;
+    var w = B.webOk(x.web_path), vw = VISTA_DRIVE[x.tipo_mime];
+    if (w && vw) return { vista: vw, src: 'web:' + w };
     var pdf = B.blobOk(x.pdf_url), img = B.blobOk(x.img_url);
     if (pdf) return { vista: 'pdf', src: pdf };
     if (img) return { vista: 'imagen', src: img };
@@ -2595,9 +2600,9 @@ dash.calc('sp_arch_n', {
 
 window.SPARCH = window.SPARCH || {};
 (function (A) {
-  /* PDF.js 6.5.438 (Mozilla, Apache-2.0) y sus decodificadores JBIG2 (PDFium, BSD) y JPEG 2000 (OpenJPEG, BSD-2), archivos del panel */
-  var PDFJS = { lib: '/_blob/0649e2d7f2012166150cfe4b0739b809', worker: '/_blob/fa2f1e0f0227daaa6832d8fd0ce334e2',
-    wasm: '/_blob/e6f2148f88934e4d1480d82c316ce8c2' };
+  /* PDF.js 5.6.205 (Mozilla, Apache-2.0), con sus decodificadores y fuentes, en docs/vendor/pdfjs de la web */
+  var PDFJS_BASE = new URL('vendor/pdfjs/', document.baseURI).href;
+  var PDFJS = { lib: PDFJS_BASE + 'pdf.min.mjs', worker: PDFJS_BASE + 'pdf.worker.min.mjs' };
   var ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
   var BLOB = /^\/_blob\/[0-9a-f]{32}$/;
   var pdfjs = null;
@@ -2608,27 +2613,32 @@ window.SPARCH = window.SPARCH || {};
   function cargarPdfjs() {
     if (!pdfjs) {
       pdfjs = import(PDFJS.lib).then(function (lib) {
-        lib.GlobalWorkerOptions.workerSrc = new URL(PDFJS.worker, document.baseURI).href;
+        lib.GlobalWorkerOptions.workerSrc = PDFJS.worker;
         return lib;
       });
       pdfjs.catch(function () { pdfjs = null; });
     }
     return pdfjs;
   }
-  /* PDF.js pide aquí los decodificadores wasm; si el navegador no los admite, usa su versión en JavaScript */
-  class DatosPdf {
-    constructor() {}
-    async fetch(o) {
-      var f = o && o.filename;
-      if (!o || o.kind !== 'wasmUrl' || (f !== 'jbig2.wasm' && f !== 'openjpeg.wasm')) throw new Error('sin ' + f);
-      var m = await import(PDFJS.wasm), s = atob(m.default[f]), u = new Uint8Array(s.length);
-      for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-      return u;
-    }
-  }
   /* Archivos de tu Google Drive («drive:<id>»): el visor los pide al conector de Drive al abrirlos, con tu cuenta, y los
      guarda solo en la memoria de esta pestaña (hasta unos 80 MB) para no bajarlos dos veces; en el panel no se guarda nada */
-  var EN_DRIVE = /^drive:([A-Za-z0-9_-]{10,200})$/, deDrive = new Map(), enMemoria = [], tamMemoria = 0;
+  var EN_DRIVE = /^(?:drive:([A-Za-z0-9_-]{10,200})|web:(boe\/SUB-[A-Z0-9]{2,8}-[0-9]{4}-[A-Z0-9]+\/[A-Za-z0-9._-]{1,200}))$/,
+    deDrive = new Map(), enMemoria = [], tamMemoria = 0;
+  /* Web propia: el archivo se lee del almacenamiento privado de Supabase con la sesión de quien ha entrado */
+  async function deLaWeb(ruta) {
+    var Al = window.SEMA_ALMACEN;
+    if (!Al || typeof Al.leerBinario !== 'function') throw new Error('esta vista no puede leer los archivos de la web');
+    var blob = await Al.leerBinario(ruta);
+    var url = await new Promise(function (ok, mal) {
+      var fr = new FileReader();
+      fr.onload = function () { ok(String(fr.result || '')); };
+      fr.onerror = function () { mal(fr.error || new Error('no se ha podido leer el archivo')); };
+      fr.readAsDataURL(blob);
+    });
+    var i = url.indexOf(',');
+    if (i < 0) throw new Error('el archivo está vacío');
+    return url.slice(i + 1);
+  }
   A.vale = function (src) { return BLOB.test(String(src || '')) || EN_DRIVE.test(String(src || '')); };
   /* Drive manda el archivo en base64 en un bloque aparte del resultado (un recurso) */
   function base64De(res) {
@@ -2645,9 +2655,15 @@ window.SPARCH = window.SPARCH || {};
   function deGoogleDrive(src) {
     var m = EN_DRIVE.exec(String(src || ''));
     if (!m) return Promise.reject(new Error('no es un archivo de Google Drive'));
-    var id = m[1], p = deDrive.get(id);
+    var id = m[1] || m[2], p = deDrive.get(id);
     if (p) return p;
     p = (async function () {
+      if (m[2]) {
+        var bw = await deLaWeb(m[2]);
+        enMemoria.push([id, bw.length]); tamMemoria += bw.length;
+        while (tamMemoria > 80e6 && enMemoria.length > 1) { var vw = enMemoria.shift(); deDrive.delete(vw[0]); tamMemoria -= vw[1]; }
+        return bw;
+      }
       var B = window.SPBOE, mcp = await claude.use('mcp');
       if (!mcp || !B || typeof B.driveEntero !== 'function') throw new Error('esta vista del panel no puede usar tu Google Drive');
       var res = await B.driveEntero(mcp, 'download_file_content', { fileId: id }), b64 = base64De(res);
@@ -2681,7 +2697,8 @@ window.SPARCH = window.SPARCH || {};
   async function abrirPdf(url) {
     var lib = await cargarPdfjs();
     var datos = await datosDe(url);
-    return lib.getDocument({ data: datos, BinaryDataFactory: DatosPdf, isEvalSupported: false, disableWorkerRendering: true, enableXfa: false });
+    return lib.getDocument({ data: datos, isEvalSupported: false, enableXfa: false, wasmUrl: PDFJS_BASE + 'wasm/',
+      standardFontDataUrl: PDFJS_BASE + 'standard_fonts/', cMapUrl: PDFJS_BASE + 'cmaps/', cMapPacked: true, iccUrl: PDFJS_BASE + 'iccs/' });
   }
   /* Último resultado del visor, para poder revisarlo desde el chat (solo lo ve quien lo abre) */
   async function apuntar(d) {

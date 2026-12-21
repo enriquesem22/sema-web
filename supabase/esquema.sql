@@ -51,5 +51,13 @@ grant select, insert, update, delete on public.docs to authenticated;
 -- La clave secreta (subida desde GitHub o el PC) también necesita permiso explícito
 grant select, insert, update, delete on public.docs, public.editores to service_role;
 
+-- Realtime: avisa a las pantallas abiertas cuando cambian las marcas. Respeta las reglas de lectura de arriba.
+do $$ begin
+  if not exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'docs') then
+    alter publication supabase_realtime add table public.docs;
+  end if;
+end $$;
+
 -- Después de crear los usuarios (Authentication → Users → Add user), da permiso para marcar a tu usuario:
 --   insert into public.editores (user_id) select id from auth.users where email = 'TU_EMAIL';

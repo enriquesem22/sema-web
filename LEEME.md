@@ -45,6 +45,20 @@ python -m http.server 8765 --directory docs
 8. Actualización diaria: añadir `integracion/paso7-portal.yml` al flujo «Portal de Subastas» del repositorio
    `sema-subastas-boe` y crear allí los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`.
 
+## Descargas con la sesión del BOE
+
+La descarga se hace en el PC (ayudante SeMá BOE y tarea diaria de Claude), pero la web muestra su resultado:
+`tools/subir_boe.py` sube a Supabase el último registro de cada subasta (tabla `docs`, `data/users/titular/sema/boe/<SUB>`)
+y sus PDF y fotos (almacenamiento `panel`, `boe/<SUB>/<archivo>`). Cada archivo del registro lleva su ruta en `web_path` y
+el visor de la página la lee con la sesión de quien ha entrado. Las ven todos los usuarios de la web, como las marcas.
+
+- Una vez, guardar la clave secreta en el Administrador de credenciales de Windows: `python tools/subir_boe.py --guardar-clave`.
+- La tarea «semaboe-descarga-con-sesion» lo ejecuta después de cada descarga (paso 5b). A mano: `python tools/subir_boe.py`
+  (`--probar` dice qué subiría; `--local docs/datos-local` copia los archivos para probar en modo local).
+- Las vistas previas de los PDF las dibuja PDF.js 5.6.205 (Mozilla, Apache-2.0), en `docs/vendor/pdfjs/`. En la página
+  del artefacto eran archivos `/_blob/…` del panel de Claude, que no existen en GitHub Pages: al copiar de nuevo la página
+  del artefacto hay que volver a aplicar los cambios marcados «Web propia» y «PDF.js 5.6.205» de `pagina.html`.
+
 La tabla de cierres (`sp_cierres`) sale de la app de cierres del PC, no del flujo de GitHub: la web conserva la última
 que se subió. Para actualizarla, volver a preparar y subir los datos desde el PC (pasos de «Probarla» y 6).
 

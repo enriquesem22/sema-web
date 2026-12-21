@@ -4,3 +4,12 @@ __pycache__/
 .DS_Store
 Thumbs.db
 privado/
+
+# Secretos: nunca a GitHub
+.env
+.env.*
+!.env.example
+
+# Archivos temporales de la herramienta de Supabase
+supabase/.temp/
+supabase/.branches/
