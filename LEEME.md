@@ -55,6 +55,15 @@ el visor de la página la lee con la sesión de quien ha entrado. Las ven todos 
 - Una vez, guardar la clave secreta en el Administrador de credenciales de Windows: `python tools/subir_boe.py --guardar-clave`.
 - La tarea «semaboe-descarga-con-sesion» lo ejecuta después de cada descarga (paso 5b). A mano: `python tools/subir_boe.py`
   (`--probar` dice qué subiría; `--local docs/datos-local` copia los archivos para probar en modo local).
+- El flujo «SeMá BOE» de `sema-subastas-boe` (runner del PC) también lo ejecuta al terminar cada descarga, la diaria de
+  las 09:17 y las lanzadas a mano.
+- Botón «Descargar con mi sesión del BOE» de la web (`docs/motor/boe-web.js`): llama a la función de Supabase
+  `supabase/functions/lanzar-descarga`, que comprueba que quien pulsa es editor y lanza ese flujo con las subastas
+  «En revisión» de la web. La web sigue su progreso. Necesita el PC encendido con la sesión de Windows abierta (el runner
+  arranca al iniciarla) y, si la sesión del BOE ha caducado, identificarse en Edge en el PC.
+  Puesta en marcha: crear en GitHub un token «fine-grained» solo para `sema-subastas-boe` con permiso «Actions: Read and
+  write»; guardarlo en Supabase como secreto `GITHUB_TOKEN_SEMA` («Edge Functions → Secrets»); y desplegar la función
+  con «Verify JWT» desactivado (la sesión la comprueba la propia función).
 - Las vistas previas de los PDF las dibuja PDF.js 5.6.205 (Mozilla, Apache-2.0), en `docs/vendor/pdfjs/`. En la página
   del artefacto eran archivos `/_blob/…` del panel de Claude, que no existen en GitHub Pages: al copiar de nuevo la página
   del artefacto hay que volver a aplicar los cambios marcados «Web propia» y «PDF.js 5.6.205» de `pagina.html`.

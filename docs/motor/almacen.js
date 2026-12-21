@@ -94,6 +94,14 @@
         if (r.error) throw new Error('No se ha podido leer ' + ruta + ': ' + (r.error.message || r.error.statusCode || ''));
         return r.data;
       },
+      /* Funciones de Supabase (supabase/functions): de momento «lanzar-descarga», el botón de descarga del BOE */
+      funcion: async function (nombre, cuerpo) {
+        var r = await sb.functions.invoke(nombre, { body: cuerpo });
+        if (!r.error) return r.data;
+        var msg = r.error.message || String(r.error);
+        try { var j = await r.error.context.json(); if (j && j.error) msg = j.error; } catch (e) {}
+        throw new Error(msg);
+      },
       listarDocs: async function (prefijo) {
         var r = await sb.from('docs').select('path,data').like('path', prefijo.replace(/[%_\\]/g, '\\$&') + '%').limit(5000);
         return fallo(r, 'No se han podido leer las marcas');
