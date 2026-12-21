@@ -1,0 +1,20 @@
+      # Paso 7: sube lo mismo a la web propia del panel (Supabase), para quien no usa Claude. Necesita los secretos
+      # SUPABASE_URL y SUPABASE_SERVICE_KEY; sin ellos avisa y no sube nada. Va justo después del «Paso 6».
+      - name: "Paso 7: subir el panel a la web (Supabase)"
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
+            echo "::warning::Faltan los secretos SUPABASE_URL o SUPABASE_SERVICE_KEY: no se sube nada a la web."
+            exit 0
+          fi
+          if [ ! -f datos/panel/sema-panel-sp_subastas.b64.txt ]; then
+            pip install -q pillow
+            python portal_base.py
+            python portal_mapas.py --sin-red
+          fi
+          git clone --depth 1 https://github.com/enriquesem22/sema-web.git "$RUNNER_TEMP/sema-web"
+          python "$RUNNER_TEMP/sema-web/tools/preparar_datos.py" --panel datos/panel --geo "$RUNNER_TEMP/sema-web/geo" --salida "$RUNNER_TEMP/web-datos"
+          python "$RUNNER_TEMP/sema-web/tools/subir_supabase.py" "$RUNNER_TEMP/web-datos"

@@ -1,0 +1,47 @@
+/* Variables de diseño que el panel tomaba del tipo «Dashboard» de Claude (tema claro). */
+:root{
+  --cds-rem-scale:1;
+  --cds-gray-0:#fff;--cds-gray-50:#efefef;--cds-gray-100:#e0e0e0;--cds-gray-200:#c2c2c2;--cds-gray-350:#959595;--cds-gray-400:#878787;
+  --cds-gray-550:#5e5e5e;--cds-gray-600:#515151;--cds-gray-700:#383838;--cds-gray-800:#202020;--cds-gray-900:#141414;
+  --cds-border:#00000014;
+  --cds-alpha-2:#0000001a;
+  --cds-chart-axis:var(--cds-gray-200);--cds-chart-grid:var(--cds-alpha-2);--cds-chart-muted:var(--cds-gray-200);--cds-chart-reference:var(--cds-gray-400);
+  --cds-dur-slow:.45s;--cds-ease-out:cubic-bezier(0,0,.2,1);
+  --cds-font-size-body:.875rem;--cds-font-size-caption:.75rem;--cds-font-size-heading:.9375rem;--cds-font-size-title:1.375rem;
+  --cds-font-weight-medium:500;
+  --cds-gap-xs:.5rem;--cds-gap-sm:.75rem;--cds-gap-md:1rem;--cds-gap-lg:1.75rem;--cds-gap-xl:2.5rem;
+  --cds-pad-sm:.5rem;--cds-pad-md:.75rem;--cds-pad-lg:1rem;
+  --cds-radius:.5rem;
+  --cds-shadow-popover:0 8px 24px #0000001f,0 2px 6px #00000014;
+  --cds-surface-popover:var(--cds-gray-0);
+  --cds-text-secondary:var(--cds-gray-600);
+  --color-bg:#fff;--color-panel:#fff;--color-fg:#1f1f1f;--color-fg-muted:#5e5e5e;--color-border-line:#0000001f;
+  --color-ok:#1d7a36;--color-bad:#c8312f;--color-warn:#b57600;
+  --font-anthropic-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-anthropic-serif:ui-serif,Georgia,"Times New Roman",serif;
+}
+[hidden]:where(:not([hidden=until-found])){display:none!important}
+html,body{margin:0;background:var(--color-bg);color:var(--color-fg);font-family:var(--font-anthropic-sans);font-size:16px}
+.dash-select{appearance:none;border:1px solid var(--color-border-line);border-radius:var(--cds-radius);background:var(--color-panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23808080' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6L8 10L12 6'/%3E%3C/svg%3E") no-repeat right .5em center;max-width:100%;color:var(--color-fg);font:inherit;text-overflow:ellipsis;padding:.35em 2em .35em .75em}
+.dash-select:disabled{opacity:.55}
+
+/* Marco de la web */
+.web-barra{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem 1.25rem;border-bottom:1px solid var(--color-border-line);font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.web-barra button{font:inherit;color:var(--color-fg);background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:4px 10px;cursor:pointer}
+#dash-root{padding:1rem 1.25rem 3rem;max-width:1400px;margin:0 auto}
+.web-login{min-height:100vh;display:grid;place-items:center;padding:1rem}
+.web-login form{display:grid;gap:.75rem;width:min(340px,100%);padding:1.5rem;border:1px solid var(--color-border-line);border-radius:12px}
+.web-login h1{margin:0 0 .25rem;font-family:var(--font-anthropic-serif);font-weight:400;font-size:1.375rem}
+.web-login label{display:grid;gap:.25rem;font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.web-login input{font:inherit;font-size:1rem;padding:.5rem .6rem;border:1px solid var(--color-border-line);border-radius:var(--cds-radius)}
+.web-login button{font:inherit;padding:.55rem;border:0;border-radius:var(--cds-radius);background:#1f1f1f;color:#fff;cursor:pointer}
+.web-login button:disabled{opacity:.6}
+.web-login[hidden],#web[hidden]{display:none}
+.web-login .err{margin:0;color:var(--color-bad);font-size:var(--cds-font-size-caption)}
+.web-cargando{padding:3rem;text-align:center;color:var(--color-fg-muted)}
+
+/* Lo que en la web no se puede usar: la descarga con la sesión del BOE y la lista de revisión en Google Drive */
+#boe-sesion,[data-sp-lista-estado],[data-boe-ficha-falta]{display:none!important}
+/* Quien no es titular ve las marcas, pero no puede ponerlas ni archivar */
+body.solo-lectura .sv-marca-btns,body.solo-lectura [data-sp-marca-error],
+body.solo-lectura button[aria-label^="Archivar la subasta"],body.solo-lectura button[aria-label^="Devolver al análisis"]{display:none!important}

@@ -1,0 +1,79 @@
+/* Dónde están los datos y quién ha entrado.
+ *
+ * Dos modos, según docs/config.js:
+ *  - «local» (sin supabaseUrl): para probar en el ordenador. Lee los archivos de docs/datos-local/ y guarda las marcas en
+ *    el navegador. Entra directamente como titular.
+ *  - «supabase»: la web publicada. Entrar con email y contraseña (Supabase Auth); los datos se leen del almacenamiento
+ *    privado «panel» y las marcas de la tabla «docs». Solo quien está en la tabla «editores» puede guardar marcas: lo
+ *    comprueba el propio Supabase (reglas RLS de supabase/esquema.sql), no solo esta página.
+ */
+(function () {
+  var cfg = window.SEMA_CONFIG || {};
+  var TITULAR = 'titular';            /* las marcas se guardan siempre a nombre del titular, para que todos las vean */
+  var BUCKET = cfg.bucket || 'panel';
+
+  function local() {
+    var CLAVE = 'sema-web-docs';
+    function leerDocs() { try { return JSON.parse(localStorage.getItem(CLAVE) || '{}'); } catch (e) { return {}; } }
+    function guardarDocs(d) { localStorage.setItem(CLAVE, JSON.stringify(d)); }
+    return {
+      modo: 'local',
+      titular: TITULAR,
+      sesion: async function () { return { email: 'modo local', editor: true }; },
+      entrar: async function () { return { email: 'modo local', editor: true }; },
+      salir: async function () {},
+      leerTexto: async function (nombre) {
+        var r = await fetch('datos-local/' + encodeURIComponent(nombre), { cache: 'no-cache' });
+        if (!r.ok) { var e = new Error('No está el archivo ' + nombre); e.noEsta = r.status === 404; throw e; }
+        return r.text();
+      },
+      listarDocs: async function (prefijo) {
+        var d = leerDocs();
+        return Object.keys(d).filter(function (p) { return p.indexOf(prefijo) === 0; }).map(function (p) { return { path: p, data: d[p] }; });
+      },
+      ponerDoc: async function (path, data) { var d = leerDocs(); d[path] = data; guardarDocs(d); },
+      borrarDoc: async function (path) { var d = leerDocs(); delete d[path]; guardarDocs(d); }
+    };
+  }
+
+  function supa() {
+    var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: true } });
+    var editor = null;
+    async function esEditor(uid) {
+      if (editor !== null) return editor;
+      var r = await sb.from('editores').select('user_id').eq('user_id', uid).maybeSingle();
+      editor = !r.error && !!r.data;
+      return editor;
+    }
+    async function info(user) { return user ? { email: user.email, editor: await esEditor(user.id) } : null; }
+    function fallo(r, que) { if (r.error) throw new Error(que + ': ' + (r.error.message || r.error)); return r.data; }
+    return {
+      modo: 'supabase',
+      titular: TITULAR,
+      sesion: async function () { var r = await sb.auth.getSession(); return info(r.data && r.data.session ? r.data.session.user : null); },
+      entrar: async function (email, clave) {
+        editor = null;
+        var r = await sb.auth.signInWithPassword({ email: email, password: clave });
+        if (r.error) throw new Error(r.error.message);
+        return info(r.data.user);
+      },
+      salir: async function () { editor = null; await sb.auth.signOut(); },
+      leerTexto: async function (nombre) {
+        var r = await sb.storage.from(BUCKET).download(nombre);
+        if (r.error) { var e = new Error('No se ha podido leer ' + nombre + ': ' + (r.error.message || '')); e.noEsta = /not.?found|404/i.test(String(r.error.message || r.error.statusCode || '')); throw e; }
+        return r.data.text();
+      },
+      listarDocs: async function (prefijo) {
+        var r = await sb.from('docs').select('path,data').like('path', prefijo.replace(/[%_\\]/g, '\\$&') + '%').limit(5000);
+        return fallo(r, 'No se han podido leer las marcas');
+      },
+      ponerDoc: async function (path, data) {
+        var r = await sb.from('docs').upsert({ path: path, data: data, updated_at: new Date().toISOString() });
+        fallo(r, 'No se ha podido guardar');
+      },
+      borrarDoc: async function (path) { var r = await sb.from('docs').delete().eq('path', path); fallo(r, 'No se ha podido borrar'); }
+    };
+  }
+
+  window.SEMA_ALMACEN = cfg.supabaseUrl ? supa() : local();
+})();
