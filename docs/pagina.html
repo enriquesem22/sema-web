@@ -333,6 +333,10 @@
             </div>
             <div class="sv-sat-marco">
               <div class="sv-sat-caja" data-draw="sp-sat" data-source="sp_sat sp_mapa" role="img" tabindex="0" aria-label="Vista satélite alrededor del inmueble"></div>
+              <div class="sv-sat-capas" data-sat-capas="" hidden="">
+                <button type="button" class="sv-btn" data-sat-catastro="" aria-pressed="false" title="Dibuja encima las parcelas del Catastro">Catastro</button>
+                <span class="sv-sat-aviso" data-sat-aviso="" role="status"></span>
+              </div>
               <div class="sv-sat-zoom" aria-label="Zoom del mapa satélite">
                 <button type="button" class="sv-btn" data-sat-zoom="1" aria-label="Acercar">+</button>
                 <button type="button" class="sv-btn" data-sat-zoom="-1" aria-label="Alejar">−</button>
@@ -3191,7 +3195,7 @@ window.SPSAT = window.SPSAT || {};
   var DATA_IMG = /^data:image\/(png|jpeg|webp);base64,/;
   var MIN_MPP = 0.1;  /* metros por píxel con el zoom al máximo */
   var vivo = null;
-  var DIRECTO = { ancho: 10000, inicial: 800, libre: 15000, mppMin: 0.12 };  /* metros: ancho máximo, ancho al abrir, hasta dónde se puede mover y metros por píxel al máximo */
+  var DIRECTO = { ancho: 10000, inicial: 800, parcela: 250, libre: 15000, mppMin: 0.12 };  /* metros: ancho máximo, ancho al abrir, ancho al abrir con las parcelas del Catastro, hasta dónde se puede mover y metros por píxel al máximo */
   var caidos = {};  /* inmuebles en los que el IGN no ha respondido: se enseña lo guardado y se vuelve a probar a los 5 minutos */
   /* Las escalas que hay para el inmueble: en directo del IGN y, si no responde, las imágenes guardadas */
   function fotoGuardada(b) {
@@ -3240,11 +3244,27 @@ window.SPSAT = window.SPSAT || {};
   }
   /* Zoom de partida: la segunda escala (unos 800 m) llenando el recuadro, nítida; con una sola imagen, entera */
   function kInicial(m) {
-    if (m.directo) return Math.max(1, m.W * m.mpp0 / Math.min(DIRECTO.inicial, m.W * 0.8));
+    if (m.directo) return Math.max(1, m.W * m.mpp0 / (verCatastro ? Math.min(DIRECTO.parcela, m.W * 0.4) : Math.min(DIRECTO.inicial, m.W * 0.8)));
     var n = m.niveles[1];
     if (!n) return 1;
     var ancho = Math.min(n.metros * 0.97, n.metros * n.aspecto * 0.97 * m.W / m.H, m.W * n.metros / (1024 * 0.8));
     return Math.max(1, (m.W * m.mpp0) / ancho);
+  }
+  /* Parcelas del Catastro encima de la foto: se quedan puestas al pasar a otro inmueble */
+  var verCatastro = false, AVISOS = { cargando: 'Cargando parcelas…', tarda: 'El Catastro tarda en responder. Sigo intentándolo…', fallo: 'El Catastro no responde. Mueve el mapa o pulsa otra vez para reintentar.', lejos: 'Acércate para ver las parcelas.' };
+  /* Solo si el Catastro ha situado esa referencia: con las demás no resalta nada o no es la de la chincheta */
+  function refParcela(b) {
+    if (!b || b.ubicacion_precision !== 'parcela') return null;
+    var x = /[?&]refcat=([0-9A-Z]{14})/i.exec(String(b.url_catastro || ''));
+    return x ? x[1].toUpperCase() : null;
+  }
+  function ponerCatastro(m, b) {
+    var caja = document.querySelector('[data-sat-capas]'), aviso = document.querySelector('[data-sat-aviso]');
+    if (!caja) return;
+    caja.hidden = !m.directo;
+    caja.querySelector('[data-sat-catastro]').setAttribute('aria-pressed', String(verCatastro));
+    aviso.textContent = '';
+    if (m.directo) m.directo.ponerCatastro(verCatastro, refParcela(b), function (e) { var t = AVISOS[e] || ''; if (aviso.textContent !== t) aviso.textContent = t; });
   }
   function soltar(m) { if (m.directo) { m.directo.quitar(); m.directo = null; } }
   function ponerFondo(m, b) { var f = m.directo && fotoGuardada(b); if (f) m.directo.ponerFondo(f); }
@@ -3278,7 +3298,7 @@ window.SPSAT = window.SPSAT || {};
       var b = SP.bienInm(), nv = b ? niveles(b) : { lista: [] };
       m.vacio.replaceChildren();
       if (!b || !nv.lista.length) {
-        soltar(m); m.lienzo.replaceChildren(); m.imgs = []; m.clave = null;
+        soltar(m); m.lienzo.replaceChildren(); m.imgs = []; m.clave = null; ponerCatastro(m, null);
         m.pin.style.display = 'none'; m.escala.style.display = 'none';
         if (b && !nv.cargando) mensaje(m.vacio, b.lat == null ? 'Este inmueble no tiene un punto exacto en el mapa: ábrelo en Google Maps con su dirección.' : 'Todavía no hay foto aérea de este inmueble en el panel.');
         return;
@@ -3321,6 +3341,7 @@ window.SPSAT = window.SPSAT || {};
       } else d3.select(el).call(m.zoom.transform, m.t);
       m.clave = clave;
       ponerFondo(m, b);
+      if (cambia) ponerCatastro(m, b);
       el.setAttribute('aria-label', (nv.tipo === 'foto' ? 'Foto aérea' : 'Vista satélite') + ' alrededor del inmueble, marcado con la chincheta roja: arrástrala para moverte y acerca o aleja con la rueda, pellizcando o con los botones.');
       pintar(m);
     },
@@ -3337,7 +3358,7 @@ window.SPSAT = window.SPSAT || {};
   };
   dash.draw('sp-sat-fuente', function (el) {
     var b = SP.bienInm(), nv = b ? niveles(b) : { tipo: null };
-    el.textContent = nv.tipo === 'directo' ? 'Ortofoto PNOA y nombres del mapa base, en directo: © Instituto Geográfico Nacional (CC BY 4.0, scne.es).'
+    el.textContent = nv.tipo === 'directo' ? 'Ortofoto PNOA y nombres del mapa base, en directo: © Instituto Geográfico Nacional (CC BY 4.0, scne.es).' + (verCatastro ? ' Parcelas: Dirección General del Catastro' + (refParcela(b) ? '; en azul, la de este inmueble.' : '.') : '')
       : nv.tipo === 'satelite' ? 'El mapa en directo no responde: vista guardada. Ortofoto PNOA y nombres del mapa base: Instituto Geográfico Nacional.'
       : nv.tipo === 'foto' ? 'El mapa en directo no responde: foto aérea guardada de unos 300 m alrededor. PNOA, Instituto Geográfico Nacional.'
       : '—';
@@ -3351,6 +3372,17 @@ window.SPSAT = window.SPSAT || {};
     else if (SP.safeUrl(b.url_google_direccion)) l.push(['Google Maps ↗', b.url_google_direccion]);
     if (SP.safeUrl(b.url_catastro)) l.push(['Visor del Catastro ↗', b.url_catastro]);
     l.forEach(function (x) { var a = document.createElement('a'); a.href = x[1]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = x[0]; el.appendChild(a); });
+  });
+  document.querySelectorAll('[data-sat-catastro]').forEach(function (bt) {
+    bt.addEventListener('click', function () {
+      if (!vivo || !vivo.directo) return;
+      /* Si no ha respondido, el botón vuelve a intentarlo en vez de quitarlo */
+      if (verCatastro && document.querySelector('[data-sat-aviso]').textContent === AVISOS.fallo) vivo.directo.ponerCatastro(false);
+      else verCatastro = !verCatastro;
+      ponerCatastro(vivo, SP.bienInm());
+      if (verCatastro && vivo.t.k < kInicial(vivo)) S.zoom(0);  /* se acerca a la parcela */
+      dash.draw('sp-sat-fuente');
+    });
   });
   document.querySelectorAll('[data-sat-zoom]').forEach(function (bt) {
     bt.addEventListener('click', function () { S.zoom(Number(bt.getAttribute('data-sat-zoom')) || 0); });

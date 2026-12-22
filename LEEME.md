@@ -15,7 +15,8 @@ El panel «SeMá Deal Finder» como web independiente de Claude, para que lo vea
 - `docs/pagina.html` y `docs/*.js|*.css` son la página del artefacto tal cual.
 - `docs/motor/dash.js` hace lo que hacía el tipo «Dashboard» de Claude (`dash.data`, `dash.draw`, `dash.calc`, filtros…).
 - `docs/satelite-directo.js` carga la vista satélite de cada inmueble en directo del Instituto Geográfico Nacional. Si no
-  responde, la ficha enseña las imágenes guardadas en el almacenamiento.
+  responde, la ficha enseña las imágenes guardadas en el almacenamiento. El botón «Catastro» dibuja encima las
+  parcelas (WMS del Catastro) y resalta en azul la del inmueble.
 - `docs/motor/fuentes.js` dice de dónde sale cada tabla y `docs/motor/almacen.js` lee de Supabase (o de `docs/datos-local/`
   en modo local).
 - `tools/preparar_datos.py` junta en una carpeta lo que lee la web; `tools/subir_supabase.py` lo sube.

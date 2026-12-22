@@ -105,7 +105,14 @@
 .sv-sat-msg{margin:0;max-width:44ch;padding:var(--cds-pad-md);text-align:center;color:#f2f0ea;font-size:var(--cds-font-size-caption)}
 .sv-sat-zoom{position:absolute;top:10px;right:10px;z-index:3;display:grid;gap:4px}
 .sv-sat-zoom .sv-btn{width:34px;height:34px;padding:0;font-size:17px;line-height:1;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-@media print{.sv-sat-zoom{display:none}}
+@media print{.sv-sat-zoom,.sv-sat-capas{display:none}}
+.sv-sat-velo{position:absolute;inset:0;background-color:rgba(255,255,255,.38)}
+.sv-sat-capa[hidden],.sv-sat-velo[hidden],.sv-sat-capas[hidden]{display:none}
+.sv-sat-capas{position:absolute;top:10px;left:10px;right:56px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;pointer-events:none}
+.sv-sat-capas .sv-btn{pointer-events:auto;height:34px;padding:0 12px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.sv-sat-capas .sv-btn[aria-pressed="true"]{background-color:var(--color-fg);border-color:var(--color-fg);color:var(--color-bg)}
+.sv-sat-aviso{padding:4px 10px;border-radius:999px;background-color:rgba(255,255,255,.92);color:#141413;font-size:var(--cds-font-size-caption)}
+.sv-sat-aviso:empty{display:none}
 /* Pestaña Calendario */
 .sv-cal{display:grid;gap:var(--cds-gap-md);min-width:0}
 .sv-cal[hidden],.sv-card[hidden]{display:none}
