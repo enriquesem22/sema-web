@@ -282,7 +282,7 @@ create view public.vista_lotes with (security_invoker = true) as
     u.pujas, u.leida as pujas_leidas, i.importe as ultima_puja, i.leida as ultima_puja_leida,
     (select count(*) from public.lecturas x where x.lote_id = l.id) as n_lecturas,
     (select count(*) from public.archivos a where a.sub = l.sub and a.tipo not in ('mapa', 'satelite') and (a.lote is null or a.lote = l.lote)) as n_archivos,
-    g.n_revision, g.n_descartados,
+    coalesce(g.n_revision, 0) as n_revision, coalesce(g.n_descartados, 0) as n_descartados,
     m.estado as mi_subasta,
     coalesce(c.resultado, 'sin_dato') as resultado, c.precio_cierre, c.fuente as resultado_fuente, c.leida as resultado_fecha,
     coalesce(c.fuentes_distintas, false) as fuentes_distintas,
@@ -308,9 +308,9 @@ create view public.vista_lotes with (security_invoker = true) as
   left join lateral (select x.pujas, x.leida from public.lecturas x where x.lote_id = l.id order by x.leida desc limit 1) u on true
   left join lateral (select x.importe, x.leida from public.lecturas x where x.lote_id = l.id and x.importe is not null
                      order by x.leida desc limit 1) i on true
-  left join lateral (select count(*) filter (where x.estado = 'revision') as n_revision,
-                       count(*) filter (where x.estado = 'descartada') as n_descartados
-                     from public.seguimiento x where x.lote_id = l.id) g on true
+  left join (select x.lote_id, count(*) filter (where x.estado = 'revision') as n_revision,
+               count(*) filter (where x.estado = 'descartada') as n_descartados
+             from public.seguimiento x group by x.lote_id) g on g.lote_id = l.id
   left join public.mis_subastas m on m.id = l.id
   where l.vigente;
 
