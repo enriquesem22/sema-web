@@ -57,11 +57,12 @@ def main():
     if a.cierres and os.path.exists(a.cierres):
         copiar(a.cierres, "sema-panel-sp_cierres.b64.txt")
 
-    # Mapas de detalle y vistas satélite
+    # Mapas de detalle: plano del Catastro y foto aérea. Las vistas satélite no se suben: la web las carga en directo del
+    # IGN (docs/satelite-directo.js).
     mapas = os.path.join(a.panel, "mapas")
     if os.path.isdir(mapas):
         for n in sorted(os.listdir(mapas)):
-            if n.startswith("sema-mapa-") and n.endswith(".b64.txt"):
+            if n.startswith("sema-mapa-") and not n.startswith("sema-mapa-sat-") and n.endswith(".b64.txt"):
                 copiar(os.path.join(mapas, n), n)
 
     # Contornos de Sevilla y Huelva: el panel los lee como tabla (JSON con gzip y en base64)
