@@ -56,6 +56,12 @@ un lote y tiene estado, proforma, tablas libres, comentarios y archivos; debajo 
   `esquema.sql`). La migración va antes que la web: sin ella la pestaña da error.
 - Comentar y subir archivos: cualquier usuario con sesión, firmado con el nombre que elige la primera vez. El autor lo pone
   la base de datos: nadie puede firmar como otro. Añadir subastas, cambiar su estado, la proforma y las tablas: `editores`.
+- Puja máxima recomendada: la más alta con la que se cumplen los objetivos puestos en la proforma (rentabilidad si se vende,
+  rentabilidad neta anual si se alquila; con los dos, manda el más exigente), menos el margen de seguridad. Sale solo de las
+  cifras escritas: no hay valores por defecto, y avisa de los conceptos sin rellenar.
+- Última puja registrada: «Puja más alta» de la descarga con la sesión del BOE, con su fecha. La ficha pública no trae el
+  importe; solo se usa si no hay descarga, o si es más reciente y la descarga no tenía importe. No es en tiempo real.
+- Panel de arriba: subastas a punto de pujar o pujando; dejan de contar 24 h después del cierre (la prórroga máxima).
 - Una subasta no se borra desde la web: se archiva, con todo lo que tiene.
 - Al copiar de nuevo `pagina.html` del artefacto hay que volver a poner la hoja `mis-subastas.css`, el script
   `mis-subastas.js` (el último) y la línea «Web propia» de `SP.pintarMiSubasta`.

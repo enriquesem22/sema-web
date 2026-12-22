@@ -53,6 +53,22 @@
 <section class="ms" id="mis-subastas" aria-label="Mis subastas" hidden>
   <p class="sv-err" data-ms-err hidden></p>
   <div class="ms-parte" data-ms-lista>
+    <div class="ms-parte" data-ms-panel hidden>
+      <div class="ms-res ms-kpis" data-draw="ms-kpis"></div>
+      <div class="ms-graficos">
+        <section class="sv-card" aria-labelledby="ms-g1-t">
+          <h2 class="sv-h2" id="ms-g1-t">La última puja frente a tu máxima</h2>
+          <p class="sv-note">En % del valor de subasta de cada una, para poder compararlas. Los importes están en la tabla de abajo.</p>
+          <div class="ms-ley"><span class="sv-leg"><i class="ms-m ms-m-ult"></i>Última puja registrada</span><span class="sv-leg"><i class="ms-m ms-m-prev"></i>Tu puja prevista</span><span class="sv-leg"><i class="ms-m ms-m-max"></i>Puja máxima recomendada</span></div>
+          <div class="ms-gr" data-draw="ms-gr-pujas"></div>
+        </section>
+        <section class="sv-card" aria-labelledby="ms-g2-t">
+          <h2 class="sv-h2" id="ms-g2-t">Cuánto queda para el cierre</h2>
+          <p class="sv-note">La barra es la parte del plazo que ya ha pasado.</p>
+          <div class="ms-gr" data-draw="ms-gr-plazos"></div>
+        </section>
+      </div>
+    </div>
     <div class="sv-card">
       <div class="ms-fila"><h2 class="sv-h2">Mis subastas</h2>
         <button type="button" class="ms-link ms-der" data-ms-archivadas hidden></button></div>
@@ -61,7 +77,7 @@
         <select class="dash-select" data-draw="ms-candidatas" aria-label="Subasta en revisión que quieres añadir"></select>
         <button type="button" class="sv-btn sv-btn-primary" data-ms-anadir disabled>Añadir</button>
       </div>
-      <div class="sv-tablewrap" data-ms-tabla><table class="sv-table"><thead><tr><th>Subasta</th><th>Estado</th><th>Termina</th><th class="num">Valor de subasta</th><th class="num">Depósito</th><th class="num">Puja prevista</th><th class="num">Puja máxima</th><th class="num">Rentabilidad</th><th class="num">Comentarios</th><th class="num">Archivos</th></tr></thead><tbody data-draw="ms-tabla"></tbody></table></div>
+      <div class="sv-tablewrap" data-ms-tabla><table class="sv-table"><thead><tr><th>Subasta</th><th>Estado</th><th>Termina</th><th class="num">Valor de subasta</th><th class="num">Depósito</th><th class="num">Última puja</th><th class="num">Puja prevista</th><th class="num">Máxima recomendada</th><th class="num">Rentabilidad</th><th class="num">Comentarios</th><th class="num">Archivos</th></tr></thead><tbody data-draw="ms-tabla"></tbody></table></div>
       <p class="sv-empty" data-ms-vacia hidden></p>
     </div>
   </div>
@@ -77,10 +93,14 @@
         <section class="sv-card" aria-labelledby="ms-pf-t">
           <div class="ms-fila"><h3 class="sv-h2" id="ms-pf-t">Proforma</h3><span class="sv-note ms-der" data-ms-guardado role="status"></span></div>
           <p class="sv-warnbox" data-ms-conflicto hidden>Otra persona ha cambiado la proforma o las tablas mientras las editabas. Tus últimos cambios no se han guardado. <button type="button" class="sv-btn" data-ms-recargar>Cargar la versión guardada</button></p>
+          <div class="ms-rec">
+            <div data-ms-rec aria-live="polite"></div>
+            <div class="ms-rec-in" data-ms-rec-in></div>
+          </div>
           <div class="ms-res" data-ms-res></div>
           <p class="sv-note" data-ms-faltan></p>
           <div class="sv-tablewrap sv-tablewrap-s"><table class="sv-table ms-pf"><tbody data-ms-pf></tbody></table></div>
-          <p class="sv-note">Los % se calculan sobre la puja (compra), sobre los importes en euros de la obra (obra), sobre el precio de venta (venta) y sobre la renta anual (alquiler). La puja máxima es la que deja la rentabilidad objetivo con el resto de tus cifras. Son cálculos antes de impuestos sobre el beneficio y sin financiación.</p>
+          <p class="sv-note">Los % se calculan sobre la puja (compra), sobre los importes en euros de la obra (obra), sobre el precio de venta (venta) y sobre la renta anual (alquiler). La puja máxima recomendada es la más alta con la que se cumplen los objetivos que hayas puesto (si pones los dos, manda el más exigente), menos el margen de seguridad. Son cálculos antes de impuestos sobre el beneficio y sin financiación.</p>
         </section>
         <section class="sv-card" aria-labelledby="ms-tb-t">
           <div class="ms-fila"><h3 class="sv-h2" id="ms-tb-t">Tablas</h3><button type="button" class="sv-btn ms-der ms-solo-editor" data-ms-tabla-nueva>Nueva tabla</button></div>
@@ -146,6 +166,30 @@
     var h = Math.floor(ms / 3600000);
     return h < 1 ? 'queda menos de 1 hora' : h < 48 ? 'quedan ' + h + ' h' : 'quedan ' + Math.floor(h / 24) + ' días';
   }
+  /* Última puja registrada de un lote. El importe solo lo enseña el Portal con sesión: sale de la descarga con la sesión del
+     BOE (sp_boe, «Puja más alta»). Sin ella, o si la ficha pública es más reciente y no hay importe, lo que dice la pública. */
+  var camposBoe = new WeakMap();
+  function ultimaPuja(x) {
+    var n = x.id.split('_')[1], pub = null, ses = null;
+    var t = String(x.l.puja || x.r.pujas || ''), s = SP.norm(t);
+    if (t) pub = { importe: x.l.puja_importe != null ? Number(x.l.puja_importe) : null, fecha: x.r.consultado_utc,
+      texto: /secreta/.test(s) ? 'Secreta' : /no ha recibido|sin puja/.test(s) ? 'Sin pujas' : /alguna puja|con puja/.test(s) ? 'Con pujas, sin importe' : 'Sin dato' };
+    var b = (filas('sp_boe') || []).find(function (r) { return (r.sub || r.id) === x.sub; });
+    if (b) {
+      if (!camposBoe.has(b)) { var cs = []; try { cs = JSON.parse(b.campos_json || '[]'); } catch (e) {} camposBoe.set(b, cs.filter(function (c) { return c.etiqueta === 'Puja más alta'; })); }
+      var c = camposBoe.get(b).find(function (c) { var m = /lote\s+(.+)$/i.exec(c.seccion || ''); return (m ? m[1].trim().replace(/[^A-Za-z0-9_-]/g, '-') : '0') === n; });
+      if (c) { var v = leerNum(c.valor); ses = { importe: v === v ? v : null, texto: String(c.valor), fecha: b.consultado_utc }; }
+    }
+    if (ses && (ses.importe != null || !pub || !(new Date(pub.fecha) > new Date(ses.fecha)))) return ses;
+    return pub || { importe: null, texto: 'Sin dato', fecha: null };
+  }
+  function textoPuja(u) { return u.importe != null ? eur(u.importe) : u.texto; }
+  /* La última puja frente a la máxima recomendada; el estado va siempre con símbolo y texto, no solo con color */
+  function situacion(c, u) {
+    if (!c || c.maxima == null || c.maxima < 0 || u.importe == null) return null;
+    var d = red2(c.maxima - u.importe);
+    return d > 0 ? { clase: 'bien', d: d, texto: '✓ Quedan ' + eur(d) + ' hasta tu máxima' } : { clase: 'mal', d: d, texto: d ? '▲ La última puja la supera en ' + eur(-d) : '▲ La última puja ya es tu máxima' };
+  }
   function abrir(id) {
     var x = lote(id);
     SP.inmElegido = null; SP.inmIr = null;
@@ -185,7 +229,16 @@
     c.beneficio = c.venta == null || c.inversion == null ? null : c.venta - c.inversion;
     var sobre = function (x) { return x == null || !c.inversion ? null : x / c.inversion * 100; };
     c.roi = sobre(c.beneficio); c.bruta = sobre(base.alquiler); c.neta = sobre(c.alquiler);
-    c.maxima = c.venta == null || pf.objetivo == null ? null : (c.venta / (1 + pf.objetivo / 100) - c.obra - cE) / (1 + cP);
+    /* Puja máxima recomendada: de lo que se puede invertir para llegar a cada objetivo se quitan la obra y los gastos fijos
+       de la compra, y se divide entre 1 + los gastos que son % de la puja. Manda el objetivo más exigente. */
+    var hasta = function (inv) { return (inv - c.obra - cE) / (1 + cP); };
+    c.limites = [];
+    if (c.venta != null && pf.objetivo != null) c.limites.push({ por: 'venta', inversion: c.venta / (1 + pf.objetivo / 100) });
+    if (c.alquiler != null && pf.objetivo_alq) c.limites.push({ por: 'alquiler', inversion: c.alquiler / (pf.objetivo_alq / 100) });
+    c.limites.forEach(function (l) { l.puja = hasta(l.inversion); });
+    c.manda = c.limites.slice().sort(function (a, b) { return a.puja - b.puja; })[0] || null;
+    c.maxima = c.manda ? Math.floor(c.manda.puja * (c.manda.puja > 0 ? 1 - Math.min(pf.margen || 0, 100) / 100 : 1)) : null;
+    c.gastosFijos = cE; c.gastosPct = cP;
     c.importe = function (f) { return f.valor == null ? null : f.id === 'renta' ? f.valor * 12 : f.unidad === 'eur' ? f.valor : base[f.bloque] == null ? null : base[f.bloque] * f.valor / 100; };
     return c;
   }
@@ -260,8 +313,9 @@
       } }))));
       tb.append(el('tr', { class: 'ms-total' }, [el('td', { colspan: 3, text: bl[2] }), el('td', { class: 'num', 'data-ms-tot': bl[0] }), el('td')]));
     });
-    tb.append(el('tr', { class: 'ms-bloque' }, el('th', { colspan: 5, text: 'Objetivo' })));
-    tb.append(el('tr', {}, [el('td', { text: 'Rentabilidad que quieres sobre la inversión, si se vende' }), el('td', { class: 'num ms-val' }, campoNum(pf.objetivo, 'Rentabilidad objetivo', function (n) { pf.objetivo = n; })), el('td', { text: '%' }), el('td'), el('td')]));
+    $('[data-ms-rec-in]').replaceChildren.apply($('[data-ms-rec-in]'), [['objetivo', 'Rentabilidad objetivo si vendes'], ['objetivo_alq', 'Rentabilidad neta anual objetivo si alquilas'], ['margen', 'Margen de seguridad']].map(function (o) {
+      return el('label', {}, [el('span', { text: o[1] }), el('span', { class: 'ms-con-uni' }, [campoNum(pf[o[0]], o[1], function (n) { pf[o[0]] = n; }), '%'])]);
+    }));
     pintarResultados();
   }
   function pintarResultados() {
@@ -270,7 +324,7 @@
     BLOQUES.forEach(function (b) { $('[data-ms-tot="' + b[0] + '"]').textContent = c[b[0]] == null ? '—' : eur(red2(c[b[0]])); });
     var x = lote(D.id), valor = x.val('valor_subasta'), tas = x.val('tasacion'), P = c.base.compra;
     var res = [['Inversión total', c.inversion, eur], ['Beneficio si se vende', c.beneficio, eur], ['Rentabilidad si se vende', c.roi, pct],
-      ['Puja máxima', c.maxima, eur], ['Alquiler bruto anual', c.bruta, pct], ['Alquiler neto anual', c.neta, pct],
+      ['Alquiler bruto anual', c.bruta, pct], ['Alquiler neto anual', c.neta, pct],
       ['Puja / valor de subasta', P != null && valor ? P / valor * 100 : null, pct], ['Puja / tasación', P != null && tas ? P / tas * 100 : null, pct]];
     $('[data-ms-res]').replaceChildren.apply($('[data-ms-res]'), res.map(function (r) {
       return el('div', {}, [el('span', { text: r[0] }), el('b', { class: r[1] < 0 ? 'ms-neg' : null, text: r[1] == null ? '—' : r[2](r[2] === eur ? red2(r[1]) : r[1]) })]);
@@ -279,7 +333,34 @@
     var usa = { compra: true, obra: true, venta: c.venta != null, alquiler: c.alquiler != null };
     var faltan = pf.filas.filter(function (f) { return f.valor == null && (f.fija ? f.id === 'puja' : usa[f.bloque]); }).map(function (f) { return f.concepto || 'concepto sin nombre'; });
     $('[data-ms-faltan]').textContent = faltan.length ? 'Sin rellenar (cuentan como 0): ' + faltan.join(', ') + '.' : '';
-    if (c.maxima != null && c.maxima < 0) $('[data-ms-faltan]').textContent += ' La puja máxima sale negativa: con estas cifras no se alcanza el objetivo a ningún precio.';
+    pintarRecomendada(c, x, faltan.filter(function (f) { return f !== 'Puja prevista'; }).length);
+  }
+  function pintarRecomendada(c, x, nFaltan) {
+    var pf = D.datos.proforma, caja = $('[data-ms-rec]'), m = c.manda, u = ultimaPuja(x), h = [el('span', { class: 'ms-rec-t', text: 'Puja máxima recomendada' })];
+    if (!m) {
+      var v = c.base.venta != null, a = c.base.alquiler != null;
+      h.push(el('b', { class: 'ms-rec-n', text: '—' }), el('p', { class: 'sv-note', text: 'Para calcularla pon ' + (v || a ? 'la rentabilidad que quieres conseguir ' + (v && a ? 'si vendes o si alquilas' : v ? 'si vendes' : 'si alquilas') : 'el precio de venta o la renta mensual, y la rentabilidad que quieres conseguir') + '.' }));
+    } else {
+      h.push(el('b', { class: 'ms-rec-n' + (c.maxima < 0 ? ' ms-neg' : ''), text: c.maxima < 0 ? 'No salen las cuentas' : eur(c.maxima) }));
+      if (c.maxima < 0) h.push(el('p', { class: 'sv-note', text: 'Con estas cifras no se llega a tu objetivo a ningún precio.' }));
+      else {
+        var s = situacion(c, u);
+        if (s) h.push(el('p', { class: 'ms-sit', 'data-s': s.clase, text: s.texto }));
+        if (c.base.compra != null && c.base.compra > c.maxima) h.push(el('p', { class: 'ms-sit', 'data-s': 'mal', text: '▲ Tu puja prevista la supera en ' + eur(red2(c.base.compra - c.maxima)) }));
+      }
+      if (nFaltan) h.push(el('p', { class: 'ms-sit', 'data-s': 'ojo', text: '! Provisional: ' + (nFaltan === 1 ? 'hay 1 concepto' : 'hay ' + nFaltan + ' conceptos') + ' sin rellenar. Con esos gastos, la máxima baja.' }));
+      var ent = function (n) { return eur(Math.round(n)); };
+      var partes = [m.por === 'venta' ? 'Venta neta ' + ent(c.venta) + ' con un ' + pct(pf.objetivo) + ' de rentabilidad: puedes invertir ' + ent(m.inversion)
+        : 'Renta neta ' + ent(c.alquiler) + ' al año con un ' + pct(pf.objetivo_alq) + ' de rentabilidad: puedes invertir ' + ent(m.inversion)];
+      if (c.obra) partes.push('menos ' + ent(c.obra) + ' de obra');
+      if (c.gastosFijos) partes.push('menos ' + ent(c.gastosFijos) + ' de gastos de compra');
+      if (c.gastosPct) partes.push('entre ' + fmtNum(1 + c.gastosPct) + ' por los gastos que dependen de la puja (' + pct(c.gastosPct * 100) + ')');
+      if (pf.margen && m.puja > 0) partes.push('menos un ' + pct(pf.margen) + ' de margen');
+      h.push(el('details', {}, [el('summary', { text: 'Cómo sale' }), el('p', { class: 'sv-note', text: partes.join(', ') + '.' + (c.limites.length > 1 ? ' Manda el objetivo de ' + m.por + ': es el más exigente.' : '') })]));
+    }
+    var abierto = caja.querySelector('details[open]');
+    caja.replaceChildren.apply(caja, h);
+    if (abierto && caja.querySelector('details')) caja.querySelector('details').open = true;
   }
 
   /* ---------- tablas libres ---------- */
@@ -493,11 +574,11 @@
   dash.draw('ms-datos', function (dl) {
     var id = abierta();
     if (!id) return;
-    var x = lote(id), r = x.r;
+    var x = lote(id), r = x.r, u = ultimaPuja(x);
     dl.replaceChildren.apply(dl, [['Empieza', SP.fecha(r.fecha_inicio, true)], ['Termina', SP.fecha(r.fecha_conclusion, true), queda(r.fecha_conclusion)],
       ['Valor de subasta', x.txt('valor_subasta')], ['Tasación', x.txt('tasacion')], ['Depósito', x.txt('deposito')], ['Puja mínima', x.txt('puja_minima')], ['Tramos entre pujas', x.txt('tramos')],
       ['Cantidad reclamada', r.cantidad_reclamada != null ? eur(Number(r.cantidad_reclamada)) : r.cantidad_reclamada_texto || '—'],
-      ['Pujas', x.l.puja_importe != null ? eur(Number(x.l.puja_importe)) : x.l.puja || r.pujas || '—', r.consultado_utc ? 'consultado el ' + SP.fecha(r.consultado_utc, true) : '']]
+      ['Última puja registrada', textoPuja(u), u.fecha ? 'consultada el ' + SP.fecha(u.fecha, true) : '']]
       .map(function (f) { return el('div', {}, [el('dt', { text: f[0] }), el('dd', { text: f[1] }), f[2] ? el('dd', { class: 'sv-note', text: f[2] }) : null]); }));
   });
 
@@ -512,6 +593,71 @@
     var v = visibles();
     if (v) e.textContent = v.filter(function (o) { return o.s.estado !== 'archivada'; }).length; else if (dash.data('ms_subastas').status === 'error') e.textContent = '—';
   });
+  function calculo(s) { return s.datos && s.datos.proforma ? calcular(s.datos.proforma) : null; }
+
+  /* ---------- panel gráfico: solo las subastas en juego (a punto de pujar o pujando). Dejan de estarlo 24 h después del
+     cierre, que es lo máximo que puede prorrogarse una subasta ---------- */
+  function sinCerrar() {
+    return visibles().filter(function (o) { return (o.s.estado === 'a_punto' || o.s.estado === 'pujando') && Date.now() - new Date(o.x.r.fecha_conclusion || NaN) > 864e5; }).length;
+  }
+  function enJuego() {
+    var v = visibles();
+    return v && v.filter(function (o) { return o.s.estado === 'a_punto' || o.s.estado === 'pujando'; })
+      .map(function (o) { return { s: o.s, x: o.x, c: calculo(o.s), u: ultimaPuja(o.x), fin: new Date(o.x.r.fecha_conclusion || NaN), ini: new Date(o.x.r.fecha_inicio || NaN) }; })
+      .filter(function (o) { return !(Date.now() - o.fin > 864e5); })
+      .sort(function (a, b) { return (isNaN(a.fin) ? Infinity : +a.fin) - (isNaN(b.fin) ? Infinity : +b.fin); });
+  }
+  function suma(l, f) { var vs = l.map(f).filter(function (v) { return v != null; }); return { n: vs.length, t: vs.reduce(function (a, b) { return a + b; }, 0) }; }
+  dash.draw('ms-kpis', function (e) {
+    var l = enJuego();
+    if (!l) return;
+    var puj = l.filter(function (o) { return o.s.estado === 'pujando'; }).length, prox = l.find(function (o) { return o.fin > Date.now(); });
+    var dep = suma(l, function (o) { return o.x.val('deposito'); }), prev = suma(l, function (o) { return o.c ? o.c.base.compra : null; });
+    var con = l.filter(function (o) { return o.u.importe != null; }).length, sits = l.map(function (o) { return situacion(o.c, o.u); }).filter(Boolean), mal = sits.filter(function (s) { return s.clase === 'mal'; }).length;
+    var faltan = function (n) { return n < l.length ? 'con dato en ' + n + ' de ' + l.length : 'de ' + l.length + (l.length === 1 ? ' subasta' : ' subastas'); };
+    e.replaceChildren.apply(e, [['En juego', String(l.length), puj + ' pujando · ' + (l.length - puj) + ' a punto de pujar' + (sinCerrar() ? ' · ' + sinCerrar() + (sinCerrar() === 1 ? ' ya terminada, sin resultado' : ' ya terminadas, sin resultado') : '')],
+      ['Próximo cierre', prox ? queda(prox.x.r.fecha_conclusion).replace(/^quedan? /, '') : '—', prox ? titulo(prox.x) : 'ninguno pendiente'],
+      ['Depósitos', dep.n ? eur(red2(dep.t)) : '—', faltan(dep.n)], ['Suma de tus pujas previstas', prev.n ? eur(red2(prev.t)) : '—', faltan(prev.n)],
+      ['Con puja registrada', con + ' de ' + l.length, mal ? '▲ ' + mal + (mal === 1 ? ' supera' : ' superan') + ' tu máxima' : !con ? '' : sits.length < con ? 'falta tu máxima en ' + (con - sits.length) : 'ninguna supera tu máxima']]
+      .map(function (k, i) { return el('div', {}, [el('span', { text: k[0] }), el('b', { text: k[1] }), el('span', { class: i === 4 && mal ? 'ms-sit' : null, 'data-s': 'mal', text: k[2] })]); }));
+  });
+  /* Fila de un gráfico: nombre, dibujo y resultado. Se abre al pulsarla y enseña sus importes al pasar o enfocar */
+  function filaGr(o, dibujo, fin, lineas) {
+    var b = el('button', { type: 'button', class: 'ms-gr-f', onclick: function () { abrir(o.s.id); }, 'aria-label': titulo(o.x) + '. ' + lineas.join('. ') },
+      [el('span', { class: 'ms-gr-n' }, [titulo(o.x), el('small', { text: [o.x.sub, numLote(o.s.id)].filter(Boolean).join(' · ') })]), dibujo, el('span', { class: 'ms-gr-r' }, fin)]);
+    var tip = el('span', { class: 'ms-gr-tip', 'aria-hidden': 'true' }, lineas.map(function (t) { return el('span', { text: t }); }));
+    b.append(tip);
+    return b;
+  }
+  dash.draw('ms-gr-pujas', function (e) {
+    var l = enJuego();
+    if (!l) return;
+    var ps = l.map(function (o) {
+      var v = o.x.val('valor_subasta'), p = function (n) { return v && n != null && n >= 0 ? n / v * 100 : null; };
+      return { ult: p(o.u.importe), prev: p(o.c && o.c.base.compra), max: p(o.c && o.c.maxima) };
+    });
+    var tope = Math.max.apply(null, [100].concat(ps.map(function (p) { return Math.max(p.ult || 0, p.prev || 0, p.max || 0); })));
+    var paso = tope <= 100 ? 25 : tope <= 200 ? 50 : tope <= 500 ? 100 : Math.ceil(tope / 500) * 100;
+    tope = Math.ceil(tope / paso) * paso;
+    var marcas = []; for (var t = 0; t <= tope; t += paso) marcas.push(t);
+    e.replaceChildren.apply(e, l.map(function (o, i) {
+      var p = ps[i], sit = situacion(o.c, o.u), g = el('span', { class: 'ms-plot' }, marcas.map(function (t) { return el('i', { class: 'ms-rej', style: 'left:' + t / tope * 100 + '%' }); }));
+      ['max', 'prev', 'ult'].forEach(function (k) { if (p[k] != null) g.append(el('i', { class: 'ms-m ms-m-' + k, style: 'left:' + p[k] / tope * 100 + '%' })); });
+      var fin = sit ? el('span', { class: 'ms-sit', 'data-s': sit.clase, text: sit.clase === 'bien' ? '✓ quedan ' + eur(sit.d) : '▲ superada' }) : o.c && o.c.maxima != null ? o.c.maxima < 0 ? 'No salen las cuentas' : textoPuja(o.u) : 'Falta tu máxima';
+      return filaGr(o, g, fin, ['Última puja: ' + textoPuja(o.u) + (p.ult != null ? ' (' + pct(p.ult) + ')' : ''), 'Puja prevista: ' + (o.c ? eur(o.c.base.compra) : '—') + (p.prev != null ? ' (' + pct(p.prev) + ')' : ''),
+        'Máxima recomendada: ' + (o.c && o.c.maxima != null ? o.c.maxima < 0 ? 'no salen las cuentas' : eur(o.c.maxima) : '—') + (p.max != null ? ' (' + pct(p.max) + ')' : ''), 'Valor de subasta: ' + o.x.txt('valor_subasta')]);
+    }).concat(el('div', { class: 'ms-gr-f ms-gr-eje', 'aria-hidden': 'true' }, [el('span', { class: 'ms-gr-n' }), el('span', { class: 'ms-plot' }, marcas.map(function (t) { return el('span', { style: 'left:' + t / tope * 100 + '%', text: t + ' %' }); })), el('span', { class: 'ms-gr-r' })])));
+  });
+  dash.draw('ms-gr-plazos', function (e) {
+    var l = enJuego();
+    if (!l) return;
+    e.replaceChildren.apply(e, l.map(function (o) {
+      var r = o.x.r, f = (Date.now() - o.ini) / (o.fin - o.ini), q = queda(r.fecha_conclusion), urge = o.fin - Date.now() < 3 * 864e5;
+      var g = el('span', { class: 'ms-plot ms-plot-b' }, f === f ? el('i', { class: 'ms-barra' + (urge ? ' urge' : ''), style: 'width:' + Math.max(0, Math.min(1, f)) * 100 + '%' }) : null);
+      return filaGr(o, g, el('span', { class: urge && q ? 'ms-sit' : null, 'data-s': 'mal', text: (urge && q ? '! ' : '') + (q || '—') }), ['Empieza: ' + SP.fecha(r.fecha_inicio, true), 'Termina: ' + SP.fecha(r.fecha_conclusion, true)]);
+    }));
+  });
+
   dash.draw('ms-tabla', function (tb) {
     var v = visibles();
     if (!v) return;
@@ -519,13 +665,15 @@
     v.sort(function (a, b) { return String(a.x.r.fecha_conclusion || '~').localeCompare(String(b.x.r.fecha_conclusion || '~')); });
     tb.replaceChildren();
     v.forEach(function (o) {
-      var s = o.s, x = o.x, c = s.datos && s.datos.proforma ? calcular(s.datos.proforma) : null;
+      var s = o.s, x = o.x, c = calculo(s), u = ultimaPuja(x), sit = situacion(c, u);
       var ir = function () { abrir(s.id); }, num = function (t) { return el('td', { class: 'num', text: t }); };
       tb.append(el('tr', { class: 'is-click', tabindex: 0, 'aria-label': 'Abrir ' + titulo(x), onclick: ir, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ir(); } } }, [
         el('td', {}, [el('div', { text: titulo(x) }), el('div', { class: 'sv-muted', text: [x.sub, numLote(s.id)].filter(Boolean).join(' · ') })]),
         el('td', {}, el('span', { class: 'sv-chip ms-est', 'data-e': s.estado, text: nombreEstado(s.estado) })),
         el('td', { class: 'sv-nowrap' }, [el('div', { text: SP.fecha(x.r.fecha_conclusion, false) }), el('div', { class: 'sv-muted', text: queda(x.r.fecha_conclusion) })]),
-        num(x.txt('valor_subasta')), num(x.txt('deposito')), num(c ? eur(c.base.compra) : '—'), num(c && c.maxima != null ? eur(red2(c.maxima)) : '—'), num(c ? pct(c.roi) : '—'),
+        num(x.txt('valor_subasta')), num(x.txt('deposito')),
+        el('td', { class: 'num' }, [el('div', { text: textoPuja(u) }), u.fecha ? el('div', { class: 'sv-muted', text: SP.fecha(u.fecha, true) }) : null]), num(c ? eur(c.base.compra) : '—'),
+        el('td', { class: 'num' }, [el('div', { text: c && c.maxima != null ? c.maxima < 0 ? 'No sale' : eur(c.maxima) : '—' }), sit ? el('div', { class: 'ms-sit', 'data-s': sit.clase, text: (sit.clase === 'bien' ? '✓ quedan ' + eur(sit.d) : '▲ superada') }) : null]), num(c ? pct(c.roi) : '—'),
         num(s.n_comentarios), num(s.n_archivos)]));
     });
   });
@@ -596,6 +744,7 @@
     var nArch = v.filter(function (o) { return o.s.estado === 'archivada'; }).length, n = verArch ? nArch : v.length - nArch, ba = $('[data-ms-archivadas]');
     ba.hidden = !nArch && !verArch; ba.textContent = verArch ? 'Volver a las activas' : 'Ver archivadas (' + nArch + ')';
     $('[data-ms-tabla]').hidden = !n;
+    $('[data-ms-panel]').hidden = verArch || !enJuego().length;
     $('[data-ms-vacia]').hidden = !!n;
     $('[data-ms-vacia]').textContent = verArch ? 'No hay subastas archivadas.' : (p.prov ? 'No hay ninguna subasta de ' + SP.nombreProv(p.prov) + '.' : 'Todavía no hay ninguna subasta.') + (editor ? ' Añade una de las que tienes en revisión.' : '');
   });
