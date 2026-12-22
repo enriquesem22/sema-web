@@ -19,6 +19,7 @@ import os
 import re
 import sqlite3
 import sys
+import time
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -331,7 +332,13 @@ def main():
         print(json.dumps({**{k: len(v) for k, v in datos.items()}, "bytes": len(cuerpo)}))
         return
     from subir_supabase import peticion
-    st, r = peticion("POST", "/rest/v1/rpc/cargar_subastas", cuerpo)
+    # Supabase corta a los 8 s; si está saturado se vuelve a intentar. Entra todo o nada, así que repetir no duplica.
+    for espera in (20, 60, None):
+        st, r = peticion("POST", "/rest/v1/rpc/cargar_subastas", cuerpo)
+        if b'"57014"' not in r or espera is None:
+            break
+        print(f"Supabase ha tardado demasiado: nuevo intento en {espera} s", file=sys.stderr, flush=True)
+        time.sleep(espera)
     if st >= 300:
         raise SystemExit(f"Error {st} al cargar las tablas (no se ha cambiado nada): {r[:500]!r}")
     print(r.decode())
