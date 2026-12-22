@@ -3163,8 +3163,9 @@ window.SPARCH = window.SPARCH || {};
 })(window.SPARCH);
 </script>
 <script>
-/* Mapa satélite de la pestaña de cada inmueble: ortofoto PNOA (IGN) con los nombres del mapa base del IGN, a tres escalas,
-   que se acerca y se mueve como un mapa. Mientras no hay vista satélite de ese inmueble, usa su foto aérea de unos 300 m. */
+/* Mapa satélite de la pestaña de cada inmueble: ortofoto PNOA (IGN) con los nombres del mapa base del IGN, que se acerca y
+   se mueve como un mapa. Se carga en directo del IGN (satelite-directo.js). Si el IGN no responde, usa las imágenes
+   guardadas: la vista satélite a tres escalas, si la hay, y si no la foto aérea de unos 300 m. */
 dash.loader('sp_sat', {
   description: 'Lee de la subcarpeta «mapas» de la carpeta del panel en Google Drive la vista satélite del inmueble de la pestaña abierta: cada archivo es una imagen en base64 (WebP) de la ortofoto PNOA con los nombres del mapa base del IGN, y el número del final de su nombre son los metros de ancho que abarca.',
   fn: async ({ answer, call }) => {
@@ -3190,13 +3191,22 @@ window.SPSAT = window.SPSAT || {};
   var DATA_IMG = /^data:image\/(png|jpeg|webp);base64,/;
   var MIN_MPP = 0.1;  /* metros por píxel con el zoom al máximo */
   var vivo = null;
-  /* Las escalas que hay para el inmueble: la vista satélite si ya está en Drive y, si no, su foto aérea de unos 300 m */
+  var DIRECTO = { ancho: 10000, inicial: 800, libre: 15000, mppMin: 0.12 };  /* metros: ancho máximo, ancho al abrir, hasta dónde se puede mover y metros por píxel al máximo */
+  var caidos = {};  /* inmuebles en los que el IGN no ha respondido: se enseña lo guardado y se vuelve a probar a los 5 minutos */
+  /* Las escalas que hay para el inmueble: en directo del IGN y, si no responde, las imágenes guardadas */
+  function fotoGuardada(b) {
+    var base = SP.baseMapa(b), m = dash.data('sp_mapa');
+    var orto = m.status === 'ok' && Array.isArray(m.data) ? m.data.find(function (r) { return r.base === base && r.capa === 'orto' && DATA_IMG.test(String(r.imagen)); }) : null;
+    return orto ? { metros: 300, aspecto: 420 / 640, src: orto.imagen } : null;
+  }
   function niveles(b) {
+    var enPunto = b.lat != null && b.lon != null && isFinite(b.lat) && isFinite(b.lon);
+    if (S.directo && enPunto && !(Date.now() - caidos[SP.claveBien(b)] < 3e5)) return { tipo: 'directo', lista: [{ metros: DIRECTO.ancho, aspecto: 1, src: '' }] };
     var base = SP.baseMapa(b), s = dash.data('sp_sat'), m = dash.data('sp_mapa');
     var sat = s.status === 'ok' && Array.isArray(s.data) ? s.data.filter(function (r) { return r.base === base && DATA_IMG.test(String(r.imagen)) && r.metros > 0; }) : [];
     if (sat.length) return { tipo: 'satelite', lista: sat.map(function (r) { return { metros: r.metros, aspecto: 640 / 1024, src: r.imagen }; }).sort(function (a, c) { return c.metros - a.metros; }) };
-    var orto = m.status === 'ok' && Array.isArray(m.data) ? m.data.find(function (r) { return r.base === base && r.capa === 'orto' && DATA_IMG.test(String(r.imagen)); }) : null;
-    if (orto) return { tipo: 'foto', lista: [{ metros: 300, aspecto: 420 / 640, src: orto.imagen }] };
+    var foto = fotoGuardada(b);
+    if (foto) return { tipo: 'foto', lista: [foto] };
     return { tipo: null, lista: [], cargando: s.status === 'loading' || m.status === 'loading' };
   }
   function bonito(metros) {
@@ -3206,6 +3216,7 @@ window.SPSAT = window.SPSAT || {};
   }
   function pintar(m) {
     var t = m.t, k = t.k;
+    if (m.directo) m.directo.pintar(t, m.W, m.H, m.mpp0);
     /* Cada imagen se coloca a su tamaño en pantalla (sin escalar el contenedor), para que el navegador la dibuje nítida */
     m.imgs.forEach(function (im, i) {
       var x = m.niveles[i], w = x.metros / m.mpp0, h = x.metros * x.aspecto / m.mpp0;
@@ -3229,17 +3240,20 @@ window.SPSAT = window.SPSAT || {};
   }
   /* Zoom de partida: la segunda escala (unos 800 m) llenando el recuadro, nítida; con una sola imagen, entera */
   function kInicial(m) {
+    if (m.directo) return Math.max(1, m.W * m.mpp0 / Math.min(DIRECTO.inicial, m.W * 0.8));
     var n = m.niveles[1];
     if (!n) return 1;
     var ancho = Math.min(n.metros * 0.97, n.metros * n.aspecto * 0.97 * m.W / m.H, m.W * n.metros / (1024 * 0.8));
     return Math.max(1, (m.W * m.mpp0) / ancho);
   }
+  function soltar(m) { if (m.directo) { m.directo.quitar(); m.directo = null; } }
+  function ponerFondo(m, b) { var f = m.directo && fotoGuardada(b); if (f) m.directo.ponerFondo(f); }
   function mensaje(el, texto) {
     var p = document.createElement('p'); p.className = 'sv-sat-msg'; p.textContent = texto; el.appendChild(p);
   }
   dash.draw('sp-sat', {
     mount: function (el) {
-      var m = { el: el, t: d3.zoomIdentity, clave: null, imgs: [], niveles: [], W: 0, H: 0, mpp0: 1 };
+      var m = { el: el, t: d3.zoomIdentity, clave: null, directo: null, imgs: [], niveles: [], W: 0, H: 0, mpp0: 1 };
       m.lienzo = document.createElement('div'); m.lienzo.className = 'sv-sat-lienzo';
       m.pin = document.createElement('div'); m.pin.className = 'sv-sat-pin';
       var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path'), dot = document.createElementNS(ns, 'circle');
@@ -3264,7 +3278,7 @@ window.SPSAT = window.SPSAT || {};
       var b = SP.bienInm(), nv = b ? niveles(b) : { lista: [] };
       m.vacio.replaceChildren();
       if (!b || !nv.lista.length) {
-        m.lienzo.replaceChildren(); m.imgs = []; m.clave = null;
+        soltar(m); m.lienzo.replaceChildren(); m.imgs = []; m.clave = null;
         m.pin.style.display = 'none'; m.escala.style.display = 'none';
         if (b && !nv.cargando) mensaje(m.vacio, b.lat == null ? 'Este inmueble no tiene un punto exacto en el mapa: ábrelo en Google Maps con su dirección.' : 'Todavía no hay foto aérea de este inmueble en el panel.');
         return;
@@ -3273,14 +3287,21 @@ window.SPSAT = window.SPSAT || {};
       var W = Math.max(200, el.clientWidth), H = Math.max(200, el.clientHeight);
       var clave = SP.claveBien(b) + '|' + nv.tipo + '|' + nv.lista.map(function (x) { return x.metros + ':' + x.src.length; }).join(',');
       var cambia = clave !== m.clave, mide = Math.abs(W - m.W) > 2 || Math.abs(H - m.H) > 2;
-      if (!cambia && !mide) return;
+      if (!cambia && !mide) { ponerFondo(m, b); return; }
       var n0 = nv.lista[0];
       m.W = W; m.H = H;
       m.mpp0 = Math.min(n0.metros / W, n0.metros * n0.aspecto / H);  /* la imagen más amplia cubre todo el recuadro */
       m.niveles = nv.lista;
       if (cambia) {
+        soltar(m);
         m.lienzo.replaceChildren();
-        m.imgs = nv.lista.map(function (x, i) {
+        if (nv.tipo === 'directo') {
+          m.imgs = [];
+          m.directo = S.directo(m.lienzo, { lat: Number(b.lat), lon: Number(b.lon) }, function () {
+            m.directo = null; m.clave = null; caidos[SP.claveBien(b)] = Date.now();
+            dash.draw('sp-sat'); dash.draw('sp-sat-fuente');
+          });
+        } else m.imgs = nv.lista.map(function (x, i) {
           var im = document.createElement('img');
           im.alt = ''; im.decoding = 'async'; im.draggable = false; im.className = 'sv-sat-img' + (i ? ' fino' : '');
           im.src = x.src;
@@ -3290,22 +3311,24 @@ window.SPSAT = window.SPSAT || {};
       }
       var w0 = n0.metros / m.mpp0, h0 = n0.metros * n0.aspecto / m.mpp0;
       var fin = nv.lista[nv.lista.length - 1], kmax = Math.max(2, m.mpp0 / Math.max(MIN_MPP, (fin.metros / 1024) / 2.5));
+      if (m.directo) { kmax = m.mpp0 / DIRECTO.mppMin; w0 = h0 = 2 * DIRECTO.libre / m.mpp0; }
       m.zoom.extent([[0, 0], [W, H]]).scaleExtent([1, kmax])
         .translateExtent([[W / 2 - w0 / 2, H / 2 - h0 / 2], [W / 2 + w0 / 2, H / 2 + h0 / 2]]);
-      /* Al abrir otro inmueble, empieza mostrando su barrio con la segunda escala */
+      /* Al abrir otro inmueble, empieza mostrando su barrio */
       if (cambia) {
         var k0 = Math.min(kmax, kInicial(m));
         d3.select(el).call(m.zoom.transform, d3.zoomIdentity.translate(W / 2, H / 2).scale(k0).translate(-W / 2, -H / 2));
       } else d3.select(el).call(m.zoom.transform, m.t);
       m.clave = clave;
-      el.setAttribute('aria-label', (nv.tipo === 'satelite' ? 'Vista satélite' : 'Foto aérea') + ' alrededor del inmueble, marcado con la chincheta roja: arrástrala para moverte y acerca o aleja con la rueda, pellizcando o con los botones.');
+      ponerFondo(m, b);
+      el.setAttribute('aria-label', (nv.tipo === 'foto' ? 'Foto aérea' : 'Vista satélite') + ' alrededor del inmueble, marcado con la chincheta roja: arrástrala para moverte y acerca o aleja con la rueda, pellizcando o con los botones.');
       pintar(m);
     },
-    unmount: function (el, m) { if (vivo === m) vivo = null; }
+    unmount: function (el, m) { soltar(m); if (vivo === m) vivo = null; }
   });
   S.zoom = function (dir) {
     var m = vivo;
-    if (!m || !m.imgs.length) return;
+    if (!m || !(m.directo || m.imgs.length)) return;
     var sel = d3.select(m.el), dur = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250;
     if (dir === 0) {
       var k0 = kInicial(m);
@@ -3314,8 +3337,9 @@ window.SPSAT = window.SPSAT || {};
   };
   dash.draw('sp-sat-fuente', function (el) {
     var b = SP.bienInm(), nv = b ? niveles(b) : { tipo: null };
-    el.textContent = nv.tipo === 'satelite' ? 'Ortofoto PNOA y nombres del mapa base: Instituto Geográfico Nacional.'
-      : nv.tipo === 'foto' ? 'Foto aérea PNOA (Instituto Geográfico Nacional) de unos 300 m alrededor; la vista satélite con calles llega con la próxima descarga.'
+    el.textContent = nv.tipo === 'directo' ? 'Ortofoto PNOA y nombres del mapa base, en directo: © Instituto Geográfico Nacional (CC BY 4.0, scne.es).'
+      : nv.tipo === 'satelite' ? 'El mapa en directo no responde: vista guardada. Ortofoto PNOA y nombres del mapa base: Instituto Geográfico Nacional.'
+      : nv.tipo === 'foto' ? 'El mapa en directo no responde: foto aérea guardada de unos 300 m alrededor. PNOA, Instituto Geográfico Nacional.'
       : '—';
   });
   dash.draw('sp-sat-links', function (el) {
@@ -3662,6 +3686,7 @@ window.SPGH = window.SPGH || {};
   });
 })(window.SPGH);
 </script>
+<script src="satelite-directo.js"></script>
 <script src="toques-mapa.js"></script>
 <script src="lista-revision.js"></script>
 <script src="historico.js"></script>

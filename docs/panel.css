@@ -92,6 +92,7 @@
 .sv-sat-caja:active{cursor:grabbing}
 .sv-sat-caja:focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
 .sv-sat-lienzo{position:absolute;left:0;top:0;width:100%;height:100%}
+.sv-sat-capa{position:absolute;inset:0}
 .sv-sat-img{position:absolute;max-width:none;pointer-events:none;-webkit-user-drag:none}
 .sv-sat-img.fino{opacity:0}
 @media (prefers-reduced-motion:no-preference){.sv-sat-img.fino{transition:opacity var(--cds-dur-slow,.2s) var(--cds-ease-out,ease-out)}}
