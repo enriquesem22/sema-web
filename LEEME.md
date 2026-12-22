@@ -18,7 +18,9 @@ El panel «SeMá Deal Finder» como web independiente de Claude, para que lo vea
   en modo local).
 - `tools/preparar_datos.py` junta en una carpeta lo que lee la web; `tools/subir_supabase.py` lo sube.
 - `geo/`: contornos de municipios (IGN, vía es-atlas 0.6.0, con `tools/geo_limites.py`), barrios (OpenStreetMap),
-  comunidades autónomas y calles de Sevilla.
+  comunidades autónomas y calles de Sevilla, Madrid, Barcelona y Huelva (OpenStreetMap). Las calles se generan con
+  `tools/calles_osm.py` a partir de los extractos de Geofabrik; si falta el archivo de una provincia, su mapa sale sin
+  calles y sin avisar.
 
 Si cambia la página del artefacto, hay que copiar aquí sus archivos (`pagina.html` es su `index.html`).
 
