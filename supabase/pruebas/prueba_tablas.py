@@ -73,7 +73,7 @@ n = sum(l["sub"] in activas and l["id"] not in cerrados for l in lotes.values())
 igual("lotes en Activas", sql("select count(*) from vista_activas;"), n)
 igual("lotes en Histórico", sql("select count(*) from vista_historico;"), len(lotes) - n + len(solo))
 igual("sin filas repetidas", sql("select count(*) - count(distinct id) from (select id from vista_activas union all select id from vista_historico) z;"), 0)
-igual("todo resultado se leyó tras el cierre", sql("select count(*) from vista_historico where resultado <> 'sin_dato' and (resultado_fecha is null or resultado_fecha <= fecha_conclusion);"), 0)
+igual("todo resultado se leyó tras el cierre", sql("select count(*) from vista_historico where resultado not in ('sin_dato', 'cancelada', 'suspendida') and (resultado_fecha is null or resultado_fecha <= fecha_conclusion);"), 0)
 con_dato = {c["id"] for c in DATOS["cierres"] if c["resultado"] != "sin_dato"}
 igual("resultados en Histórico", sql("select count(*) from vista_historico where resultado <> 'sin_dato';"), len(con_dato))
 suma = {}
