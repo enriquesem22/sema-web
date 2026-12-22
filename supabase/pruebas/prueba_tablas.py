@@ -143,6 +143,20 @@ igual("con dos fuentes vale la más reciente, y se avisa", sql(f"select precio_c
 sql(f"update subastas set fecha_conclusion = '2031-01-01' where sub = '{uno.rsplit('_', 1)[0]}';")
 igual("si la subasta se reabre, vuelve a Activas", sql(ver), "true,sin_dato,-")
 sql(f"delete from cierres where id = '{uno}';")
+s_uno = uno.rsplit("_", 1)[0]
+sit = f"select activa || ',' || situacion || ',' || resultado from vista_lotes where id = '{uno}';"
+sin_fecha = dict(fuente="portal", fecha_conclusion=None, precio_cierre=None, leida=min(fin[s_uno], "2026-12-22T00:00:00Z"))
+falla("solo canceladas y suspendidas van sin fecha de conclusión", lambda: cargar(cierre(**sin_fecha, resultado="desierta")), "check constraint")
+parada = cierre(**sin_fecha, resultado="suspendida")
+parada["subastas"] = [{**s, "activa": False} if s["sub"] == s_uno else s for s in DATOS["subastas"]]
+cargar(parada)
+igual("suspendida antes de su fecha", sql(sit), "false,Suspendida,suspendida")
+cargar(DATOS)
+igual("si se reanuda, vuelve a Activas", sql(sit).split(",")[::len(sql(sit).split(",")) - 1], ["true", "sin_dato"])
+parada["cierres"][-1]["resultado"] = "cancelada"
+cargar(parada)
+igual("cancelada", sql(sit), "false,Cancelada,cancelada")
+sql(f"delete from cierres where id = '{uno}';")
 cargar(DATOS)
 mapas = [a for a in DATOS["archivos"] if a["tipo"] in ("mapa", "satelite")]
 if mapas:

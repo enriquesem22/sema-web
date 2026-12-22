@@ -1,7 +1,7 @@
 """Carga las subastas en las tablas de Supabase (supabase/migrations/20261222130350_subastas_en_tablas.sql).
 
 Lee lo que ya tiene guardado sema-subastas-boe, sin pedir nada al Portal: datos/subastas.sqlite y, para el historial de
-pujas, todas las fichas descargadas de cada subasta (no solo la última). De Supabase lee lo que solo está allí: los cierres
+pujas, todas las fichas descargadas de cada subasta (no solo la última) y las relecturas tras el cierre (leer_cierres.py). De Supabase lee lo que solo está allí: los cierres
 de la app, las descargas del BOE con sesión (importe de las pujas) y el índice de mapas. Se envía todo en una llamada a
 cargar_subastas: entra completo o no entra.
 
@@ -248,6 +248,40 @@ def anadir_boe(datos, docs):
         print("::warning::Descargas del BOE de subastas que no están en la base: " + ", ".join(fuera), file=sys.stderr)
 
 
+def anadir_portal(datos, boe):
+    """Relecturas del Portal tras el cierre (leer_cierres.py): resultado de cada lote y lectura de su puja final."""
+    subastas, lotes_de = {s["sub"]: s for s in datos["subastas"]}, defaultdict(dict)
+    for l in datos["lotes"]:
+        lotes_de[l["sub"]][l["lote"]] = l
+    for ruta in sorted((boe / "datos" / "portal" / "cierres").glob("SUB-*.json")):
+        c = json.loads(ruta.read_text(encoding="utf-8"))
+        s, lotes = subastas.get(c["sub"]), lotes_de.get(c["sub"], {})
+        if not s:
+            continue
+        pujas = {p["lote"]: p for p in c["pujas"]}
+        fin = c["fecha_conclusion"]
+        if c["pujas"] and not (set(pujas) & set(lotes)) and len(lotes) > 1:
+            print(f"::warning::{c['sub']}: el Portal da una puja para toda la subasta y no por lote; queda sin dato", file=sys.stderr)
+        for lote, l in lotes.items():
+            # una puja sin número de lote en una subasta con varios es de la subasta entera: no se reparte
+            p = pujas.get(lote) or (pujas.get("0") if len(lotes) == 1 else None)
+            importe, res = positivo(p["importe"]) if p else None, "sin_dato"
+            pujado = estado_pujas(p["texto"], importe) if p else "no_consta"
+            if c["estado"] in ("cancelada", "suspendida"):
+                res = c["estado"]
+            elif c["estado"] in ("concluida", "finalizada") and fin and momento(c["leida"]) > momento(fin):
+                res = "con_pujas" if importe else "desierta" if pujado == "sin_pujas" else "sin_dato"
+            if p:
+                datos["lecturas"].append(dict(lote_id=l["id"], leida=c["leida"], con_sesion=False, pujas=pujado, importe=importe,
+                                              texto=p["texto"]))
+            if res != "sin_dato":
+                datos["cierres"].append(dict(
+                    id=l["id"], fuente="portal", sub=c["sub"], lote=lote, leida=c["leida"],
+                    fecha_conclusion=None if res in ("cancelada", "suspendida") else fin, resultado=res, precio_cierre=importe,
+                    estado_portal=c["aviso"], grupo=s["grupo"], valor_subasta=l["valor_subasta"], tasacion=l["tasacion"],
+                    url_ficha=s["url_ficha"]))
+
+
 def anadir_mapas(datos, indice):
     subs = {s["sub"] for s in datos["subastas"]}
     for a in indice["archivos"]:
@@ -288,6 +322,7 @@ def main():
     if len(docs) >= 1000:
         raise SystemExit("Hay 1000 descargas del BOE o más: hay que leerlas por páginas. No se ha cambiado nada.")
     anadir_boe(datos, docs)
+    anadir_portal(datos, a.boe.resolve())
     if indice:
         anadir_mapas(datos, json.loads(indice))
     cuerpo = json.dumps({"datos": datos}, ensure_ascii=False, separators=(",", ":")).encode()
