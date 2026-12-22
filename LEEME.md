@@ -33,7 +33,8 @@ python -m http.server 8765 --directory docs
 
 ## Puesta en marcha
 
-1. **Supabase**: crear un proyecto gratuito. En «SQL Editor», ejecutar `supabase/esquema.sql`.
+1. **Supabase**: crear un proyecto gratuito. En «SQL Editor», ejecutar `supabase/esquema.sql` y después
+   `supabase/migrations/20261222090000_mis_subastas.sql`.
 2. En «Authentication → Sign In / Providers», desactivar «Allow new users to sign up».
 3. En «Authentication → Users → Add user», crear los usuarios con su email y contraseña («Auto Confirm User»).
 4. Dar permiso para marcar al titular, en el «SQL Editor»:
@@ -44,6 +45,20 @@ python -m http.server 8765 --directory docs
 7. Publicar en GitHub Pages: repositorio `sema-web`, «Settings → Pages», rama `main`, carpeta `/docs`.
 8. Actualización diaria: añadir `integracion/paso7-portal.yml` al flujo «Portal de Subastas» del repositorio
    `sema-subastas-boe` y crear allí los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`.
+
+## Mis subastas
+
+Pestaña para las subastas a las que se va a pujar (`docs/mis-subastas.js|css`, datos en `docs/motor/equipo.js`). Cada una es
+un lote y tiene estado, proforma, tablas libres, comentarios y archivos; debajo sale la ficha completa del panel.
+
+- Los datos están en las tablas `mis_subastas`, `ms_comentarios`, `ms_archivos` y `perfiles` y en el almacenamiento privado
+  `mis-subastas` (`supabase/migrations/20261222090000_mis_subastas.sql`; en un proyecto nuevo se ejecuta después de
+  `esquema.sql`). La migración va antes que la web: sin ella la pestaña da error.
+- Comentar y subir archivos: cualquier usuario con sesión, firmado con el nombre que elige la primera vez. El autor lo pone
+  la base de datos: nadie puede firmar como otro. Añadir subastas, cambiar su estado, la proforma y las tablas: `editores`.
+- Una subasta no se borra desde la web: se archiva, con todo lo que tiene.
+- Al copiar de nuevo `pagina.html` del artefacto hay que volver a poner la hoja `mis-subastas.css`, el script
+  `mis-subastas.js` (el último) y la línea «Web propia» de `SP.pintarMiSubasta`.
 
 ## Descargas con la sesión del BOE
 

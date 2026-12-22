@@ -6,6 +6,7 @@
  *    Así los «loaders» de la página funcionan sin cambios.
  *  - tipo «archivo»: un archivo JSON fijo (contornos, calles).
  *  - tipo «store»: filas guardadas por el titular (marcas y archivadas).
+ *  - tipo «equipo»: pestaña «Mis subastas» (equipo.js); porSubasta: solo las filas de la subasta abierta.
  */
 window.SEMA_FUENTES = {
   defaults: {
@@ -51,6 +52,11 @@ window.SEMA_FUENTES = {
 
     sp_marcas: { tipo: 'store', path: 'data/users/me/sema/marcas' },
     sp_archivo: { tipo: 'store', path: 'data/users/me/sema/archivo' },
-    sp_boe: { tipo: 'store', path: 'data/users/me/sema/boe' }
+    sp_boe: { tipo: 'store', path: 'data/users/me/sema/boe' },
+
+    ms_subastas: { tipo: 'equipo', leer: 'lista' },
+    ms_yo: { tipo: 'equipo', leer: 'yo' },
+    ms_comentarios: { tipo: 'equipo', leer: 'comentarios', porSubasta: true },
+    ms_archivos: { tipo: 'equipo', leer: 'archivos', porSubasta: true }
   }
 };

@@ -52,7 +52,7 @@
       editor = !r.error && !!r.data;
       return editor;
     }
-    async function info(user) { return user ? { email: user.email, editor: await esEditor(user.id) } : null; }
+    async function info(user) { return user ? { id: user.id, email: user.email, editor: await esEditor(user.id) } : null; }
     function fallo(r, que) { if (r.error) throw new Error(que + ': ' + (r.error.message || r.error)); return r.data; }
 
     /* Realtime: cuando alguien pone o quita una marca, Supabase avisa a las demás pantallas abiertas.
@@ -74,6 +74,7 @@
 
     return {
       modo: 'supabase',
+      cliente: sb,     /* lo usa equipo.js («Mis subastas») */
       titular: TITULAR,
       sesion: async function () { var r = await sb.auth.getSession(); return info(r.data && r.data.session ? r.data.session.user : null); },
       entrar: async function (email, clave) {

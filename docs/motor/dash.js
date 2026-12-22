@@ -120,6 +120,7 @@
   }
 
   function claveDe(id, def) {
+    if (def.tipo === 'equipo') return def.porSubasta ? id + '|' + SEMA_EQUIPO.idDe(params.sp_inm) : id;
     if (def.tipo !== 'drive') return id;
     var p = params;
     return id + '|' + blancos(def.query).map(function (b) { return b + '=' + (p[b] == null ? '' : p[b]); }).join('&');
@@ -128,7 +129,8 @@
     cache.set(clave, LOADING);
     solicitudes++;
     var p = Object.assign({}, params);
-    var prom = def.tipo === 'drive' ? cargarDrive(id, def, p) : def.tipo === 'archivo' ? cargarArchivo(id, def) : cargarStore(def);
+    var prom = def.tipo === 'drive' ? cargarDrive(id, def, p) : def.tipo === 'archivo' ? cargarArchivo(id, def)
+      : def.tipo === 'equipo' ? SEMA_EQUIPO[def.leer](SEMA_EQUIPO.idDe(p.sp_inm)).then(normalizar) : cargarStore(def);
     prom.then(function (r) { cache.set(clave, r); }, function (e) { console.error('[datos] ' + id, e); cache.set(clave, error(e)); })
       .finally(function () { solicitudes--; version++; programar(); });
   }

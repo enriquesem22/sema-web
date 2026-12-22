@@ -84,6 +84,7 @@
 </style>
 <link rel="stylesheet" href="panel.css">
 <link rel="stylesheet" href="historico.css">
+<link rel="stylesheet" href="mis-subastas.css">
 
 <div class="sv" id="sv">
   <nav class="sv-provbar" id="provincia" aria-label="Provincia y listado que se muestran en todo el panel">
@@ -2051,6 +2052,7 @@ dash.calc('sp_det_campos', { title: 'Todos los datos de la subasta elegida', des
         if (k !== 'titulo' && k !== 'marca_modelo' && k !== 'punto' && k !== 'comprobacion' && k in b) { dd.setAttribute('data-source', 'sp_det_bienes'); dd.setAttribute('data-field', k); dd.setAttribute('data-row', String(i)); }
       });
       pintarMarcaBien(c, b, d.data);
+      if (SP.pintarMiSubasta) SP.pintarMiSubasta(c, b);  /* Web propia: botón «Mis subastas» (mis-subastas.js) */
       var kb = SP.claveBien(b);
       if (!soloInm && SP.inmElegido === kb) {
         c.classList.add('sv-bien-sel');
@@ -3665,3 +3667,4 @@ window.SPGH = window.SPGH || {};
 <script src="historico.js"></script>
 <script src="historico-mapa.js"></script>
 <script src="calendario-mapa.js"></script>
+<script src="mis-subastas.js"></script>
