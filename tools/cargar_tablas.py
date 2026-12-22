@@ -1,4 +1,4 @@
-"""Carga las subastas en las tablas de Supabase (supabase/migrations/20261222180000_subastas_en_tablas.sql).
+"""Carga las subastas en las tablas de Supabase (supabase/migrations/20261222130350_subastas_en_tablas.sql).
 
 Lee lo que ya tiene guardado sema-subastas-boe, sin pedir nada al Portal: datos/subastas.sqlite y, para el historial de
 pujas, todas las fichas descargadas de cada subasta (no solo la última). De Supabase lee lo que solo está allí: los cierres
