@@ -119,6 +119,12 @@
     return { status: 'ok', data: rows };
   }
 
+  /* Si las tablas de resultados fallan, el Histórico sigue con lo demás y lo avisa (meta.fallo) */
+  async function cargarResultados() {
+    try { return { status: 'ok', data: await A.leerResultados() }; }
+    catch (e) { console.error('[datos] resultados', e); return { status: 'ok', data: [], meta: { fallo: true } }; }
+  }
+
   function claveDe(id, def) {
     if (def.tipo === 'equipo') return def.porSubasta ? id + '|' + SEMA_EQUIPO.idDe(params.sp_inm) : id;
     if (def.tipo !== 'drive') return id;
@@ -129,7 +135,7 @@
     cache.set(clave, LOADING);
     solicitudes++;
     var p = Object.assign({}, params);
-    var prom = def.tipo === 'drive' ? cargarDrive(id, def, p) : def.tipo === 'archivo' ? cargarArchivo(id, def)
+    var prom = def.tipo === 'drive' ? cargarDrive(id, def, p) : def.tipo === 'resultados' ? cargarResultados() : def.tipo === 'archivo' ? cargarArchivo(id, def)
       : def.tipo === 'equipo' ? SEMA_EQUIPO[def.leer](SEMA_EQUIPO.idDe(p.sp_inm)).then(normalizar) : cargarStore(def);
     prom.then(function (r) { cache.set(clave, r); }, function (e) { console.error('[datos] ' + id, e); cache.set(clave, error(e)); })
       .finally(function () { solicitudes--; version++; programar(); });

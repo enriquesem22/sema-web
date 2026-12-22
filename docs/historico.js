@@ -7,6 +7,8 @@
    ella su resultado (con pujas, desierta o sin dato), su precio de cierre (el importe de adjudicación o, si el Portal no
    lo publica, la puja máxima final: precio_tipo), sus importes y el tipo y el municipio de sus bienes. También salen las
    que el panel no tiene en sp_subastas: esas se abren en el Portal.
+   Web propia: los lotes del panel toman su resultado de las tablas de Supabase (sp_resultados), que se llenan cada día
+   releyendo en el Portal las subastas terminadas. Si están todos los de una subasta, mandan sobre la app.
    Mientras un lote no tiene resultado, se aproxima con lo que decía su ficha en la última consulta del panel. */
 window.SPH = window.SPH || {};
 (function (H) {
@@ -33,6 +35,9 @@ window.SPH = window.SPH || {};
     }
     return null;
   };
+  /* Resultado de sp_resultados → [resultado del Histórico, texto, tipo de precio] */
+  H.OFICIAL = { con_pujas: ['adjudicada', 'Con pujas', 'puja_maxima'], adjudicada: ['adjudicada', 'Adjudicada', 'adjudicacion'],
+    desierta: ['desierta', 'Desierta', null], cancelada: ['suspendida', 'Cancelada', null], suspendida: ['suspendida', 'Suspendida', null] };
   /* Resultado escrito (columna resultado): desierta, suspendida/cancelada o adjudicada */
   H.deTexto = function (t) {
     var s = SP.norm(t);
@@ -144,7 +149,8 @@ window.SPH = window.SPH || {};
 
   /* Un registro por lote de cada subasta terminada (ya no se celebra o pasó su fecha de conclusión), con su punto en el
      mapa y su barrio, y con los filtros de provincia, administración, tipo de bien (salvo opc.sinTipo) y barrio o distrito
-     (salvo opc.sinBarrio) de la pestaña. opc.barrios: el dataset barrios (sin él, ningún lote tiene barrio). */
+     (salvo opc.sinBarrio) de la pestaña. opc.barrios: el dataset barrios (sin él, ningún lote tiene barrio).
+     opc.resultados: el dataset sp_resultados. */
   H.lotes = function (subastas, lotes, bienes, capturas, cierres, p, opc) {
     opc = opc === true ? { sinTipo: true } : opc || {};
     var sinTipo = !!opc.sinTipo, ix = H.indiceBarrios(opc.barrios), fb = opc.sinBarrio ? '' : String(p.sp_h_barrio || '');
@@ -152,13 +158,20 @@ window.SPH = window.SPH || {};
     var momento = new Map((capturas || []).map(function (c) { return [c.captura, c.fecha_captura]; }));
     (lotes || []).forEach(function (l) { if (!lm.has(l.sub)) lm.set(l.sub, []); lm.get(l.sub).push(l); });
     (cierres || []).forEach(function (c) { if (!c || !c.sub) return; if (!cm.has(c.sub)) cm.set(c.sub, []); cm.get(c.sub).push(c); });
+    var rm = new Map(), conRes = new Set();
+    (opc.resultados || []).forEach(function (x) { if (x && H.OFICIAL[x.resultado]) { rm.set(x.id, x); conRes.add(x.sub); } });
+    /* La app solo cede una subasta si sp_resultados tiene todos los lotes que ella consultó */
+    cm.forEach(function (cs, sub) {
+      if (cs.every(function (c) { return rm.has(sub + '_' + (c.lote || 0)); })) cm.delete(sub);
+    });
     var enPanel = new Set((subastas || []).map(function (r) { return r.sub; }));
     var out = [];
     (subastas || []).forEach(function (r) {
       if (cm.has(r.sub)) return;  /* su resultado sale de la app de cierres (más abajo) */
       var fc = r.fecha_conclusion ? new Date(r.fecha_conclusion).getTime() : NaN;
       var activa = Number(r.activa) === 1;
-      if (activa && !(fc <= ahora)) return;
+      var abierta = activa && !(fc <= ahora);
+      if (abierta && !conRes.has(r.sub)) return;
       if (p.sp_h_grupo && r.grupo !== p.sp_h_grupo) return;
       var retirada = !activa && fc > ahora;
       var ls = lm.get(r.sub) || [];
@@ -167,7 +180,8 @@ window.SPH = window.SPH || {};
       var vistas = String(r.vista_en || '').split(',').map(function (v) { return momento.get(v.trim()); }).filter(Boolean)
         .sort(function (a, b) { return new Date(a) - new Date(b); });
       ls.forEach(function (l) {
-        var lk = String(l.lote == null ? '' : l.lote);
+        var lk = String(l.lote == null ? '' : l.lote), R = rm.get(r.sub + '_' + (lk || '0')), of = R ? H.OFICIAL[R.resultado] : null;
+        if (abierta && !R) return;
         var bs = todos.filter(function (b) { return String(b.lote == null ? '' : b.lote) === lk; });
         if (!bs.length) bs = todos;
         var enProv = !p.prov || (bs.length ? bs.some(function (b) { var pv = SP.provBien(b); return pv ? pv === p.prov : SP.contiene(r.provincias_busqueda, p.prov); })
@@ -186,12 +200,14 @@ window.SPH = window.SPH || {};
         var valor = H.primero(fuentes, ['valor_subasta']), tasacion = H.primero(fuentes, ['tasacion']);
         var precio = H.primero(fuentes, ['precio_cierre', 'remate', 'puja_maxima', 'puja_importe']);
         var res = H.deTexto(H.texto(fuentes, ['resultado', 'estado_final'])), aprox = 0;
+        if (R) { res = of[0]; precio = H.num(R.precio_cierre); }
         if (!res && precio) res = 'adjudicada';
         if (!res) {
           res = retirada ? 'suspendida' : (H.dePujas(l.puja) || (unico ? H.dePujas(r.pujas) : null) || 'sin_dato');
           aprox = res === 'sin_dato' ? 0 : 1;
         }
         var fecha = retirada ? (vistas[vistas.length - 1] || r.fecha_conclusion) : r.fecha_conclusion;
+        if (R && res !== 'suspendida') fecha = R.fecha_conclusion || fecha;   /* la real, con las prórrogas */
         var b0 = bs[0] || {}, pv = SP.provBien(b0) || String(r.provincias_busqueda || '').split(',')[0].trim();
         var o = {
           clave: r.sub + (lk ? '_' + lk : ''), sub: r.sub, lote: lk || null, fecha_cierre: fecha || null, dia: H.dia(fecha),
@@ -200,8 +216,8 @@ window.SPH = window.SPH || {};
           valor_subasta: valor, tasacion: tasacion, precio_cierre: precio,
           pct_valor: precio && valor ? Math.round(precio / valor * 100) : null,
           pct_tasacion: precio && tasacion ? Math.round(precio / tasacion * 100) : null,
-          resultado: res, resultado_txt: H.RES_TXT[res] + (aprox ? ' (última consulta)' : ''), aproximado: aprox,
-          precio_tipo: precio ? 'panel' : null, origen: 'panel', en_panel: 1, url_ficha: SP.safeUrl(r.url_ficha)
+          resultado: res, resultado_txt: R ? of[1] : H.RES_TXT[res] + (aprox ? ' (última consulta)' : ''), aproximado: aprox,
+          precio_tipo: !precio ? null : R ? of[2] : 'panel', origen: R ? 'portal' : 'panel', en_panel: 1, url_ficha: SP.safeUrl(r.url_ficha)
         };
         /* Su punto: el del primer inmueble del lote que lo tiene (su ficha ya lo trae situado) */
         var bp = inm.find(function (b) { return H.num(b.lat) != null && H.num(b.lon) != null; }) || inm[0] || b0;
@@ -286,17 +302,17 @@ window.SPH = window.SPH || {};
 
 dash.calc('sp_hist', {
   title: 'Lotes de las subastas terminadas',
-  description: 'Un registro por lote de cada subasta que ya no se celebra o cuya fecha de conclusión ha pasado, con la provincia, la administración y el tipo de bien elegidos en el Histórico. Si la app «Fichas y cierres de subastas» ha consultado la subasta (sp_cierres, origen = app), resultado, precio_cierre (el importe de adjudicación o, si el Portal no lo publica, la puja máxima final: precio_tipo), importes, tipo y municipio salen de ella, también para las subastas que el panel no tiene (en_panel = 0). En las demás (origen = panel), resultado y precio_cierre salen de las columnas resultado y precio_cierre (o remate, puja_maxima, puja_importe) del lote o de su subasta; sin ellas, el resultado se aproxima con el texto de pujas de la ficha en la última consulta (aproximado = 1), y una subasta que dejó de salir antes de su fecha de conclusión cuenta como suspendida o retirada. pct_valor y pct_tasacion son el precio de cierre en % del valor de subasta y de la tasación del lote. lat y lon son su punto en el mapa: el de su inmueble, en la parcela de su referencia catastral (precision = parcela), en su dirección (direccion) o en su calle (calle), buscado con Catastro y CartoCiudad; sin él, precision = municipio. barrio y distrito son los de Madrid, Barcelona o Sevilla en los que cae ese punto (barrios de OpenStreetMap); con un barrio o distrito elegido en el Histórico (sp_h_barrio), solo salen sus lotes. Las subastas que has archivado (sp_archivo) no salen; con «Mostrar: Archivadas» (sp_h_arch) salen solo ellas.',
-  inputs: ['sp_subastas', 'sp_lotes', 'sp_bienes', 'sp_capturas', 'sp_cierres', 'barrios', 'sp_archivo'],
-  fn: (subastas, lotes, bienes, capturas, cierres, barrios, archivo) => {
+  description: 'Un registro por lote de cada subasta que ya no se celebra o cuya fecha de conclusión ha pasado, con la provincia, la administración y el tipo de bien elegidos en el Histórico. Si la app «Fichas y cierres de subastas» ha consultado la subasta (sp_cierres, origen = app), resultado, precio_cierre (el importe de adjudicación o, si el Portal no lo publica, la puja máxima final: precio_tipo), importes, tipo y municipio salen de ella, también para las subastas que el panel no tiene (en_panel = 0). Los lotes del panel cuyo resultado está en las tablas de Supabase (sp_resultados, origen = portal) lo toman de ellas. En las demás (origen = panel), resultado y precio_cierre salen de las columnas resultado y precio_cierre (o remate, puja_maxima, puja_importe) del lote o de su subasta; sin ellas, el resultado se aproxima con el texto de pujas de la ficha en la última consulta (aproximado = 1), y una subasta que dejó de salir antes de su fecha de conclusión cuenta como suspendida o retirada. pct_valor y pct_tasacion son el precio de cierre en % del valor de subasta y de la tasación del lote. lat y lon son su punto en el mapa: el de su inmueble, en la parcela de su referencia catastral (precision = parcela), en su dirección (direccion) o en su calle (calle), buscado con Catastro y CartoCiudad; sin él, precision = municipio. barrio y distrito son los de Madrid, Barcelona o Sevilla en los que cae ese punto (barrios de OpenStreetMap); con un barrio o distrito elegido en el Histórico (sp_h_barrio), solo salen sus lotes. Las subastas que has archivado (sp_archivo) no salen; con «Mostrar: Archivadas» (sp_h_arch) salen solo ellas.',
+  inputs: ['sp_subastas', 'sp_lotes', 'sp_bienes', 'sp_capturas', 'sp_cierres', 'barrios', 'sp_archivo', 'sp_resultados'],
+  fn: (subastas, lotes, bienes, capturas, cierres, barrios, archivo, resultados) => {
     const p = dash.params() || {};
-    return SPH.soloVista(SPH.lotes(subastas, lotes, bienes, capturas, cierres, p, { barrios }), archivo, p);
+    return SPH.soloVista(SPH.lotes(subastas, lotes, bienes, capturas, cierres, p, { barrios, resultados }), archivo, p);
   }
 });
 
 dash.calc('sp_hist_res', {
   title: 'Resumen del histórico',
-  description: 'Lotes terminados con los filtros del Histórico: cuántos quedaron desiertos, tuvieron pujas o se suspendieron; % desiertos sobre los que se celebraron hasta el final (desiertos y con pujas); cuántos tienen precio de cierre y la mediana de ese precio en % del valor de subasta y de la tasación; de_app, cuántos salen de la app de cierres, y con_adjudicacion, cuántos tienen importe de adjudicación publicado.',
+  description: 'Lotes terminados con los filtros del Histórico: cuántos quedaron desiertos, tuvieron pujas o se suspendieron; % desiertos sobre los que se celebraron hasta el final (desiertos y con pujas); cuántos tienen precio de cierre y la mediana de ese precio en % del valor de subasta y de la tasación; de_app, cuántos salen de la app de cierres, de_portal, cuántos de la relectura diaria del Portal, y con_adjudicacion, cuántos tienen importe de adjudicación publicado.',
   inputs: ['sp_hist'],
   fn: (hist) => {
     const n = (k) => hist.filter((r) => r.resultado === k).length;
@@ -311,6 +327,7 @@ dash.calc('sp_hist_res', {
       mediana_pct_tasacion: pt.length ? Math.round(SPH.cuantil(pt, 0.5)) : null,
       aproximados: hist.filter((r) => r.aproximado === 1).length,
       de_app: hist.filter((r) => r.origen === 'app').length,
+      de_portal: hist.filter((r) => r.origen === 'portal').length,
       con_adjudicacion: hist.filter((r) => r.precio_tipo === 'adjudicacion').length
     }];
   }
@@ -345,10 +362,10 @@ dash.calc('sp_hist_tiempo', {
 dash.calc('sp_hist_tipos', {
   title: 'Lotes terminados por tipo de bien',
   description: 'Lotes terminados con la provincia, la administración y el barrio o distrito elegidos que tienen algún bien de cada tipo, para el selector de tipo del Histórico.',
-  inputs: ['sp_subastas', 'sp_lotes', 'sp_bienes', 'sp_capturas', 'sp_cierres', 'barrios', 'sp_archivo'],
-  fn: (subastas, lotes, bienes, capturas, cierres, barrios, archivo) => {
+  inputs: ['sp_subastas', 'sp_lotes', 'sp_bienes', 'sp_capturas', 'sp_cierres', 'barrios', 'sp_archivo', 'sp_resultados'],
+  fn: (subastas, lotes, bienes, capturas, cierres, barrios, archivo, resultados) => {
     const p = dash.params() || {};
-    const rows = SPH.soloVista(SPH.lotes(subastas, lotes, bienes, capturas, cierres, p, { sinTipo: true, barrios }), archivo, p), cuenta = new Map();
+    const rows = SPH.soloVista(SPH.lotes(subastas, lotes, bienes, capturas, cierres, p, { sinTipo: true, barrios, resultados }), archivo, p), cuenta = new Map();
     let inm = 0;
     rows.forEach((r) => { if (!r.inmueble) return; inm += 1; r.subtipos.split(', ').filter(Boolean).forEach((t) => cuenta.set(t, (cuenta.get(t) || 0) + 1)); });
     const tipos = Array.from(cuenta, ([tipo, n]) => ({ valor: 'tipo:' + tipo, tipo, lotes: n })).sort((a, b) => b.lotes - a.lotes || a.tipo.localeCompare(b.tipo, 'es'));
@@ -435,6 +452,9 @@ dash.calc('sp_hist_arch_n', {
     var err = ['sp_subastas', 'sp_lotes', 'sp_bienes', 'sp_cierres'].some(function (id) { return dash.data(id).status === 'error'; });
     document.querySelectorAll('[data-sp-h-err]').forEach(function (e) { e.hidden = !err; });
     document.querySelectorAll('[data-sp-h-app]').forEach(function (e) { e.hidden = !(r && r.de_app > 0); });
+    document.querySelectorAll('[data-sp-h-portal]').forEach(function (e) { e.hidden = !(r && r.de_portal > 0); });
+    var rs = dash.data('sp_resultados');
+    document.querySelectorAll('[data-sp-h-res-err]').forEach(function (e) { e.hidden = !(rs.meta && rs.meta.fallo); });
   });
 
   dash.draw('sp-h-kpi', function (el) {
@@ -482,7 +502,7 @@ dash.calc('sp_hist_arch_n', {
       var grupos = g.data.filter(function (x) { return x.con_precio > 0; }).slice(0, 12);
       if (!grupos.length) {
         aviso(m.box, !d.data.length ? 'Todavía no hay lotes terminados con estos filtros.'
-          : 'Todavía no hay precios de cierre ' + (tas ? 'con tasación ' : '') + 'de estos lotes: cada lote con pujas saldrá aquí como un punto en cuanto la app de cierres suba su puja máxima o su importe de adjudicación.');
+          : 'Todavía no hay precios de cierre ' + (tas ? 'con tasación ' : '') + 'de estos lotes: cada lote con pujas saldrá aquí como un punto en cuanto se lea en el Portal su puja máxima o su importe de adjudicación.');
         return;
       }
       var porG = new Map(grupos.map(function (x) { return [x.nombre, []]; }));

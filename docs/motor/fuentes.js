@@ -6,6 +6,7 @@
  *    Así los «loaders» de la página funcionan sin cambios.
  *  - tipo «archivo»: un archivo JSON fijo (contornos, calles).
  *  - tipo «store»: filas guardadas por el titular (marcas y archivadas).
+ *  - tipo «resultados»: cómo acabó cada lote del panel, de las tablas de Supabase (vista_historico).
  *  - tipo «equipo»: pestaña «Mis subastas» (equipo.js); porSubasta: solo las filas de la subasta abierta.
  */
 window.SEMA_FUENTES = {
@@ -26,6 +27,7 @@ window.SEMA_FUENTES = {
     sp_pendientes: { tipo: 'drive', query: "title = 'sema-panel-sp_pendientes.b64.txt'" },
     sp_capturas: { tipo: 'drive', query: "title = 'sema-panel-sp_capturas.b64.txt'" },
     sp_cierres: { tipo: 'drive', query: "title = 'sema-panel-sp_cierres.b64.txt'" },
+    sp_resultados: { tipo: 'resultados' },
     limites: { tipo: 'drive', query: "title = 'sema-panel-limites.b64.txt'" },
     limites_21: { tipo: 'drive', query: "title = 'sema-panel-limites-21.b64.txt'" },
     sp_mapa: { tipo: 'drive', query: "title contains 'sema-mapa-{{sp_sel}}_' and not title contains 'sema-mapa-sat'", max: 40 },

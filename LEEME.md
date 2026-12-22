@@ -99,6 +99,12 @@ que se subió. Para actualizarla, volver a preparar y subir los datos desde el P
 
 Las tablas nuevas (`subastas`, `lotes`, `bienes`, `lecturas`, `cierres`, `archivos` y sus vistas) las llena cada día el
 flujo de `sema-subastas-boe` con `tools/cargar_tablas.py`; antes, `tools/leer_cierres.py` vuelve a leer en el Portal, sin
-sesión, cómo acabaron las subastas que ya han cerrado. La página todavía no las usa.
+sesión, cómo acabaron las subastas que ya han cerrado. El Histórico toma de ellas el resultado y el precio de los lotes del
+panel (`sp_resultados`, de `vista_historico`); las subastas que nunca estuvieron en el panel siguen saliendo de `sp_cierres`.
+Prueba: `node supabase/pruebas/prueba_historico.js`. Al copiar de nuevo la página del artefacto hay que volver a aplicar
+los cambios de `sp_resultados` en `historico.js`, `historico-mapa.js` y `pagina.html`.
+
+La descarga diaria de las 09:17 no lee las marcas de la web, sino la última lista guardada en Google Drive desde el panel de
+Claude. El botón de la web sí usa las marcas de la web.
 
 Supabase pausa los proyectos gratuitos que pasan una semana sin actividad; la subida diaria debería evitarlo.

@@ -40,6 +40,9 @@
     document.querySelectorAll('[data-boe-enviar-lista], [data-boe-carpeta], [data-boe-carpeta-err]').forEach(function (e) {
       e.hidden = true; e.style.display = 'none';
     });
+    /* Al poner o quitar «En revisión», el panel de Claude guarda la lista en Drive; la web no puede y enseñaba un error.
+       Aquí no hace falta: el botón de descarga lee las marcas de Supabase. */
+    B.marcaCambiada = function () {};
     /* «Descargas automáticas desde GitHub» lee de Google Drive, que la web no tiene: esas descargas ya salen en la lista */
     var gh = document.getElementById('boe-github');
     if (gh) { gh.hidden = true; gh.style.display = 'none'; }

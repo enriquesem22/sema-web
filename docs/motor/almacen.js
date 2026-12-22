@@ -39,6 +39,7 @@
       },
       ponerDoc: async function (path, data) { var d = leerDocs(); d[path] = data; guardarDocs(d); },
       borrarDoc: async function (path) { var d = leerDocs(); delete d[path]; guardarDocs(d); },
+      leerResultados: async function () { return []; },     /* las tablas de subastas solo están en Supabase */
       alCambiarDocs: function () {}     /* en modo local no hay otros usuarios */
     };
   }
@@ -102,6 +103,18 @@
         var msg = r.error.message || String(r.error);
         try { var j = await r.error.context.json(); if (j && j.error) msg = j.error; } catch (e) {}
         throw new Error(msg);
+      },
+      /* Resultado de cada lote terminado del panel (vista_historico). Supabase da como mucho 1000 filas por petición. */
+      leerResultados: async function () {
+        var filas = [], N = 1000;
+        for (;;) {
+          var r = await sb.from('vista_historico')
+            .select('id,sub,lote,resultado,precio_cierre,fecha_conclusion,resultado_fuente,resultado_fecha')
+            .eq('en_panel', true).neq('resultado', 'sin_dato').order('id').range(filas.length, filas.length + N - 1);
+          var d = fallo(r, 'No se han podido leer los resultados de las subastas');
+          filas = filas.concat(d);
+          if (d.length < N) return filas;
+        }
       },
       listarDocs: async function (prefijo) {
         var r = await sb.from('docs').select('path,data').like('path', prefijo.replace(/[%_\\]/g, '\\$&') + '%').limit(5000);

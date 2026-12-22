@@ -4,9 +4,9 @@
 dash.calc('sp_hist_barrios', {
   title: 'Lotes terminados por distrito y barrio',
   description: 'Lotes terminados con los filtros del Histórico (provincia, tipo de bien y administración, sin el de barrio), por distrito y barrio de Madrid, Barcelona y Sevilla, según el punto de cada lote en el mapa y los barrios de OpenStreetMap. Un lote sin punto exacto no tiene barrio. Sirve para el selector «Barrio» y para colorear el mapa.',
-  inputs: ['sp_subastas', 'sp_lotes', 'sp_bienes', 'sp_capturas', 'sp_cierres', 'barrios'],
-  fn: (subastas, lotes, bienes, capturas, cierres, barrios) => {
-    const rows = SPH.lotes(subastas, lotes, bienes, capturas, cierres, dash.params() || {}, { sinBarrio: true, barrios });
+  inputs: ['sp_subastas', 'sp_lotes', 'sp_bienes', 'sp_capturas', 'sp_cierres', 'barrios', 'sp_resultados'],
+  fn: (subastas, lotes, bienes, capturas, cierres, barrios, resultados) => {
+    const rows = SPH.lotes(subastas, lotes, bienes, capturas, cierres, dash.params() || {}, { sinBarrio: true, barrios, resultados });
     const m = new Map();
     const sumar = (id, nivel, nombre, distrito, ciudad) => {
       if (!id) return;
