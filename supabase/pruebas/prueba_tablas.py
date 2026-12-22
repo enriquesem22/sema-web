@@ -48,23 +48,42 @@ def igual(que, a, b):
 def foto():
     return sql("select md5(string_agg(t::text, '' order by t::text)) from (select l::text t from public.lotes l union all "
                "select b::text from public.bienes b union all select s::text from public.subastas s union all "
-               "select x::text from public.lecturas x union all select a::text from public.archivos a) z;")
+               "select x::text from public.lecturas x union all select a::text from public.archivos a union all select c::text from public.cierres c) z;")
+
+
+def foto_sin_id():
+    return sql("select md5(string_agg(t, '' order by t)) from (select l::text t from public.lotes l union all select b::text from "
+               "public.bienes b union all select s::text from public.subastas s union all select x::text from public.lecturas x union all "
+               "select c::text from public.cierres c union all select (to_jsonb(a) - 'id')::text from public.archivos a) z;")
 
 
 t = time.time()
 r = json.loads(cargar(DATOS))
 print(f"carga completa en {time.time() - t:.1f} s:", r)
-antes = foto()
+antes, antes_sin_id = foto(), foto_sin_id()
 igual("repetir la carga no añade lecturas", json.loads(cargar(DATOS))["lecturas_nuevas"], 0)
 igual("repetir la carga no cambia nada", foto(), antes)
 
 lotes = {l["id"]: l for l in DATOS["lotes"]}
 activas = {s["sub"] for s in DATOS["subastas"] if s["activa"]}
-n = sum(l["sub"] in activas for l in lotes.values())
+fin = {s["sub"]: s["fecha_conclusion"] for s in DATOS["subastas"]}
+cerrados = {c["id"] for c in DATOS["cierres"]}
+solo = cerrados - set(lotes)
+n = sum(l["sub"] in activas and l["id"] not in cerrados for l in lotes.values())
 igual("lotes en Activas", sql("select count(*) from vista_activas;"), n)
-igual("lotes en Histórico", sql("select count(*) from vista_historico;"), len(lotes) - n)
-igual("suma de valores", sql("select sum(valor_subasta) from vista_lotes;"), sql("select sum(valor_subasta) from lotes;"))
-igual("Histórico sin resultados supuestos", sql("select count(*) from vista_historico where resultado <> 'sin_dato';"), 0)
+igual("lotes en Histórico", sql("select count(*) from vista_historico;"), len(lotes) - n + len(solo))
+igual("sin filas repetidas", sql("select count(*) - count(distinct id) from (select id from vista_activas union all select id from vista_historico) z;"), 0)
+igual("todo resultado se leyó tras el cierre", sql("select count(*) from vista_historico where resultado <> 'sin_dato' and (resultado_fecha is null or resultado_fecha <= fecha_conclusion);"), 0)
+con_dato = {c["id"] for c in DATOS["cierres"] if c["resultado"] != "sin_dato"}
+igual("resultados en Histórico", sql("select count(*) from vista_historico where resultado <> 'sin_dato';"), len(con_dato))
+suma = {}
+for c in sorted(DATOS["cierres"], key=lambda c: c["leida"]):
+    suma[c["id"]] = c["precio_cierre"] or suma.get(c["id"], 0)
+igual("suma de precios de cierre", float(sql("select sum(precio_cierre) from vista_historico;")), round(sum(suma.values()), 2))
+igual("fuentes que se contradicen", sql("select count(*) from resultados where fuentes_distintas;"), 0)
+importes = sum(1 for x in DATOS["lecturas"] if x["importe"])
+igual("lecturas con importe", sql("select count(*) from lecturas where importe is not null;"), importes)
+igual("archivos con copia en el almacenamiento", sql("select count(ruta) from archivos;"), sum(1 for a in DATOS["archivos"] if a["ruta"]))
 
 falla("carga vacía", lambda: cargar({**DATOS, "subastas": []}), "Carga vacía")
 falla("carga sin activas", lambda: cargar({**DATOS, "subastas": [{**s, "activa": False} for s in DATOS["subastas"]]}), "ninguna subasta activa")
@@ -77,7 +96,8 @@ igual("tras los fallos no ha cambiado nada", foto(), antes)
 # un lote que deja de salir se conserva, fuera de las vistas
 sub2 = next(l["sub"] for l in lotes.values() if l["lote"] == "2"); quitar = f"{sub2}_2"
 menos = {**DATOS, "lotes": [l for l in DATOS["lotes"] if l["id"] != quitar], "bienes": [b for b in DATOS["bienes"] if b["lote_id"] != quitar],
-         "lecturas": [x for x in DATOS["lecturas"] if x["lote_id"] != quitar]}
+         "lecturas": [x for x in DATOS["lecturas"] if x["lote_id"] != quitar],
+         "cierres": [c for c in DATOS["cierres"] if c["id"] != quitar]}
 cargar(menos)
 igual("lote retirado: guardado y fuera de la vista", sql(f"select count(*) || ',' || (select count(*) from vista_lotes where id = '{quitar}') from lotes where id = '{quitar}';"), "1,0")
 cargar(DATOS)
@@ -99,16 +119,43 @@ uno = next(iter(lotes))
 sql(f"insert into lecturas values ('{uno}', now(), true, 'con_pujas', 12345.67, null);", "service_role")
 igual("última puja con sesión", sql(f"select ultima_puja from vista_lotes where id = '{uno}';"), "12345.67")
 falla("corregir una lectura", lambda: sql("update lecturas set importe = 1;", "service_role"), "permission denied")
-falla("resultado sin fuente", lambda: sql(f"update lotes set resultado = 'desierta' where id = '{uno}';"), "check constraint")
-sql(f"update lotes set resultado = 'adjudicada', precio_cierre = 100, resultado_fuente = 'prueba', resultado_fecha = now() where id = '{uno}';", "service_role")
+sql("delete from lecturas where importe = 12345.67;")
+
+# resultados
+def cierre(**k):
+    base = dict(id=uno, fuente="boe_sesion", sub=uno.rsplit("_", 1)[0], lote=uno.rsplit("_", 1)[1], leida="2030-01-02T00:00:00Z",
+                fecha_conclusion="2030-01-01T00:00:00Z", resultado="con_pujas", precio_cierre=100)
+    return {**DATOS, "cierres": DATOS["cierres"] + [{**base, **k}]}
+
+
+uno = next(i for i, l in lotes.items() if l["sub"] in activas and fin[l["sub"]] and i not in cerrados)
+ver = f"select activa || ',' || resultado || ',' || coalesce(precio_cierre::text, '-') from vista_lotes where id = '{uno}';"
+falla("resultado leído antes de cerrar", lambda: cargar(cierre(leida="2029-12-31T00:00:00Z")), "check constraint")
+falla("resultado con pujas sin importe", lambda: cargar(cierre(precio_cierre=None)), "check constraint")
+cargar(cierre())
+igual("una activa con cierre probado pasa a Histórico", sql(ver), "false,con_pujas,100")
 cargar(DATOS)
-igual("la carga diaria no borra un resultado", sql(f"select resultado from lotes where id = '{uno}';"), "adjudicada")
-sql(f"update lotes set resultado = 'sin_dato', precio_cierre = null, resultado_fuente = null, resultado_fecha = null where id = '{uno}'; delete from lecturas where con_sesion;")
-igual("todo queda como estaba", foto(), antes)
+igual("la carga diaria no borra un resultado", sql(ver), "false,con_pujas,100")
+cargar(cierre(leida="2030-01-03T00:00:00Z", resultado="sin_dato", precio_cierre=None))
+igual("una lectura sin dato no tapa el resultado", sql(ver), "false,con_pujas,100")
+cargar(cierre(fuente="app_cierres", leida="2030-01-04T00:00:00Z", precio_cierre=150))
+igual("con dos fuentes vale la más reciente, y se avisa", sql(f"select precio_cierre || ',' || fuentes_distintas from vista_lotes where id = '{uno}';"), "150,true")
+sql(f"update subastas set fecha_conclusion = '2031-01-01' where sub = '{uno.rsplit('_', 1)[0]}';")
+igual("si la subasta se reabre, vuelve a Activas", sql(ver), "true,sin_dato,-")
+sql(f"delete from cierres where id = '{uno}';")
+cargar(DATOS)
+mapas = [a for a in DATOS["archivos"] if a["tipo"] in ("mapa", "satelite")]
+if mapas:
+    cargar({**DATOS, "archivos": [a for a in DATOS["archivos"] if a is not mapas[0]]})
+    igual("mapa borrado: su ficha también", sql("select count(*) from archivos where tipo in ('mapa', 'satelite');"), len(mapas) - 1)
+    cargar(DATOS)
+sin_id = foto_sin_id()
+igual("todo queda como estaba", sin_id, antes_sin_id)
 
 # permisos
 igual("con sesión se lee", sql("select count(*) from vista_lotes;", "authenticated", OTRO), len(lotes))
 falla("sin sesión no se lee", lambda: sql("select count(*) from vista_activas;", "anon"), "permission denied")
 falla("un editor no cambia datos oficiales", lambda: sql("update lotes set valor_subasta = 1;", "authenticated", UID), "permission denied")
+falla("un editor no cambia un resultado", lambda: sql("update cierres set precio_cierre = 1;", "authenticated", UID), "permission denied")
 falla("un editor no lanza la carga", lambda: cargar(DATOS, "authenticated"), "permission denied")
 print("Todo correcto")

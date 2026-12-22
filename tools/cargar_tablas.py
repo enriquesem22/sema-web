@@ -1,21 +1,26 @@
 """Carga las subastas en las tablas de Supabase (supabase/migrations/20261222180000_subastas_en_tablas.sql).
 
 Lee lo que ya tiene guardado sema-subastas-boe, sin pedir nada al Portal: datos/subastas.sqlite y, para el historial de
-pujas, todas las fichas descargadas de cada subasta (no solo la última). Se envía todo en una llamada a cargar_subastas:
-entra completo o no entra.
+pujas, todas las fichas descargadas de cada subasta (no solo la última). De Supabase lee lo que solo está allí: los cierres
+de la app, las descargas del BOE con sesión (importe de las pujas) y el índice de mapas. Se envía todo en una llamada a
+cargar_subastas: entra completo o no entra.
 
 Uso:
   python cargar_tablas.py --boe <repo sema-subastas-boe>                 sube a Supabase
   python cargar_tablas.py --boe <repo> --salida datos.json               solo escribe lo que subiría (para probar)
+      con --cierres, --docs-boe e --indice se leen de archivos en vez de Supabase
 Variables de entorno: SUPABASE_URL y SUPABASE_SERVICE_KEY, como subir_supabase.py.
 """
 import argparse
+import base64
+import gzip
 import json
 import os
 import re
 import sqlite3
 import sys
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 IMPORTES = ("valor_subasta", "tasacion", "deposito", "puja_minima", "tramos", "cantidad_reclamada")
@@ -153,23 +158,138 @@ def preparar(boe):
 
     archivos = {}
     for d in filas("SELECT * FROM documentos"):
-        archivos[(d["sub"], d["url"])] = dict(sub=d["sub"], lote=d["lote"] or None, tipo="documento",
+        archivos[(d["sub"], d["url"])] = dict(sub=d["sub"], lote=d["lote"] or None, bien=None, ruta=None, tipo="documento",
                                               nombre=d["etiqueta"] or "Documento", url=d["url"], sha256=d["sha256"],
                                               tipo_mime=d["tipo_mime"], bytes=d["bytes"], leido=d["consultado_utc"])
     for a in filas("SELECT * FROM anuncios"):
-        archivos[(a["sub"], a["url"])] = dict(sub=a["sub"], lote=None, tipo="anuncio", nombre=a["anuncio"], url=a["url"],
+        archivos[(a["sub"], a["url"])] = dict(sub=a["sub"], lote=None, bien=None, ruta=None, tipo="anuncio", nombre=a["anuncio"], url=a["url"],
                                               sha256=None, tipo_mime="text/html", bytes=None, leido=None)
     return dict(subastas=subastas, lotes=lotes, bienes=bienes, lecturas=lecturas(boe, lotes_de), archivos=list(archivos.values()))
+
+
+def momento(t):
+    return datetime.fromisoformat(t.replace("Z", "+00:00"))
+
+
+def cierres_app(texto):
+    """Tabla de la app de cierres (JSON con gzip y en base64) → filas de «cierres»."""
+    import portal_base as pb
+    t = json.loads(gzip.decompress(base64.b64decode(texto)))
+    cols = [c if isinstance(c, str) else c["name"] for c in t["columns"]]
+    provincias = json.loads(pb.GEO.read_text(encoding="utf-8"))["provincias"]
+    salida = []
+    for f in t["rows"]:
+        c = f if isinstance(f, dict) else dict(zip(cols, f))
+        if not c["fecha_conclusion"] or momento(c["consultado_utc"]) <= momento(c["fecha_conclusion"]):
+            continue                          # leída antes de cerrar: no prueba nada
+        res = "adjudicada" if c["precio_tipo"] == "adjudicacion" else c["resultado"]
+        precio = positivo(c["precio_cierre"])
+        if (res in ("con_pujas", "adjudicada")) != bool(precio):
+            res, precio = "sin_dato", None
+        salida.append(dict(
+            id=lote_id(c["sub"], c["lote"]), fuente="app_cierres", sub=c["sub"], lote=str(c["lote"] or 0), leida=c["consultado_utc"],
+            fecha_conclusion=c["fecha_conclusion"], resultado=res, precio_cierre=precio, tipos=c["subtipos"] or "Otros bienes",
+            provincia=provincias.get(c["provincia"], c["provincia"]), tasacion=positivo(c["tasacion"]),
+            valor_subasta=positivo(c["valor_subasta"]),
+            **{k: c[k] for k in ("estado_portal", "grupo", "municipio", "municipio_ine", "n_bienes", "lat", "lon",
+                                 "ubicacion_precision", "url_ficha")}))
+    return salida
+
+
+def anadir_boe(datos, docs):
+    """Descargas del BOE con sesión (docs …/sema/boe/<SUB>): lecturas con importe, resultados si se leyó tras el cierre y la
+    copia de los archivos. Un archivo que ya está en la ficha pública no se repite: se anota dónde está su copia."""
+    import portal_base as pb
+    lotes, subastas = {l["id"]: l for l in datos["lotes"]}, {s["sub"]: s for s in datos["subastas"]}
+    por_hash, anuncios = {}, {}
+    for a in datos["archivos"]:
+        if a["sha256"]:
+            por_hash[(a["sub"], a["sha256"][:12])] = a
+        if a["tipo"] == "anuncio":
+            anuncios[(a["sub"], a["nombre"])] = a
+    fuera = []
+    for d in docs:
+        x = d["data"]
+        sub = x["sub"]
+        if sub not in subastas:
+            fuera.append(sub)
+            continue
+        campos = json.loads(x.get("campos_json") or "[]")
+        cierre = next((c["valor"] for c in campos if c["etiqueta"] == "Fecha de conclusión"), None)
+        cierre = pb.fecha_iso(cierre)
+        for c in campos:
+            m = re.fullmatch(r"Pujas(?: · lote (\w+))?", c["seccion"] or "")
+            if not m or c["etiqueta"] != "Puja más alta" or not x.get("con_sesion"):
+                continue
+            lid = lote_id(sub, m[1])
+            if lid not in lotes:
+                raise SystemExit(f"{lid}: puja de un lote que no está en su ficha")
+            importe = positivo(pb.importe(c["valor"]))
+            pujas = estado_pujas(c["valor"], importe)
+            datos["lecturas"].append(dict(lote_id=lid, leida=x["consultado_utc"], con_sesion=True, pujas=pujas, importe=importe,
+                                          texto=c["valor"][:500]))
+            if cierre and momento(x["consultado_utc"]) > momento(cierre) and (importe or pujas == "sin_pujas"):
+                l, s = lotes[lid], subastas[sub]
+                datos["cierres"].append(dict(
+                    id=lid, fuente="boe_sesion", sub=sub, lote=l["lote"], leida=x["consultado_utc"], fecha_conclusion=cierre,
+                    resultado="con_pujas" if importe else "desierta", precio_cierre=importe, grupo=s["grupo"],
+                    valor_subasta=l["valor_subasta"], tasacion=l["tasacion"], url_ficha=s["url_ficha"]))
+        for a in json.loads(x.get("archivos_json") or "[]"):
+            h = re.search(r"_([0-9a-f]{12})\.\w+$", a["nombre"])
+            ya = por_hash.get((sub, h[1])) if h else anuncios.get((sub, a["nombre"].rsplit(".", 1)[0]))
+            if ya:
+                ya["ruta"] = a.get("web_path")
+                continue
+            datos["archivos"].append(dict(
+                sub=sub, lote=a.get("lote") or None, bien=None, nombre=a["etiqueta"] or a["nombre"], url=a.get("boe_url"),
+                tipo="foto" if str(a["tipo_mime"]).startswith("image/") else "documento",
+                ruta=a.get("web_path"), sha256=None, tipo_mime=a["tipo_mime"], bytes=a["bytes"], leido=x["consultado_utc"]))
+    if fuera:
+        print("::warning::Descargas del BOE de subastas que no están en la base: " + ", ".join(fuera), file=sys.stderr)
+
+
+def anadir_mapas(datos, indice):
+    subs = {s["sub"] for s in datos["subastas"]}
+    for a in indice["archivos"]:
+        m = re.fullmatch(r"sema-mapa-(sat-)?(SUB-[A-Z0-9-]+)_([A-Za-z0-9]+)_(\d+)_(\w+)\.b64\.txt", a["nombre"])
+        if m and m[2] in subs:
+            datos["archivos"].append(dict(sub=m[2], lote=m[3], bien=int(m[4]), tipo="satelite" if m[1] else "mapa",
+                                          nombre=("Satélite " if m[1] else "Mapa ") + m[5], url=None, ruta=a["nombre"], sha256=None,
+                                          tipo_mime="text/plain", bytes=a.get("bytes"), leido=a.get("modificado")))
+
+
+def de_supabase(ruta):
+    from subir_supabase import peticion
+    st, r = peticion("GET", ruta)
+    if st >= 300:
+        raise SystemExit(f"Error {st} al leer {ruta} (no se ha cambiado nada): {r[:300]!r}")
+    return r.decode()
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--boe", type=Path, required=True)
     ap.add_argument("--salida", type=Path)
+    ap.add_argument("--cierres", type=Path)
+    ap.add_argument("--docs-boe", type=Path)
+    ap.add_argument("--indice", type=Path)
     a = ap.parse_args()
     if not a.salida and not all(os.environ.get(v, "").strip() for v in ("SUPABASE_URL", "SUPABASE_SERVICE_KEY")):
         raise SystemExit("Faltan SUPABASE_URL o SUPABASE_SERVICE_KEY: no se sube nada.")
+    def leer(archivo, ruta):
+        return archivo.read_text(encoding="utf-8") if archivo else None if a.salida else de_supabase(ruta)
+
     datos = preparar(a.boe.resolve())
+    cierres = leer(a.cierres, "/storage/v1/object/panel/sema-panel-sp_cierres.b64.txt")
+    docs = leer(a.docs_boe, "/rest/v1/docs?select=path,data&order=path&path=like.data/users/titular/sema/boe/*&limit=1000")
+    indice = leer(a.indice, "/storage/v1/object/panel/indice.json")
+    datos["cierres"] = cierres_app(cierres) if cierres else []
+    docs = json.loads(docs) if docs else []
+    if len(docs) >= 1000:
+        raise SystemExit("Hay 1000 descargas del BOE o más: hay que leerlas por páginas. No se ha cambiado nada.")
+    anadir_boe(datos, docs)
+    if indice:
+        anadir_mapas(datos, json.loads(indice))
     cuerpo = json.dumps({"datos": datos}, ensure_ascii=False, separators=(",", ":")).encode()
     if a.salida:
         a.salida.write_bytes(cuerpo)

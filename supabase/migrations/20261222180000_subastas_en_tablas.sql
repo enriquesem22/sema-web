@@ -1,5 +1,5 @@
--- Subastas en tablas: subastas → lotes → bienes, más lecturas (historial de pujas) y archivos, y tres vistas con una fila
--- por lote: vista_activas, vista_historico y vista_en_revision.
+-- Subastas en tablas: subastas → lotes → bienes, más lecturas (historial de pujas), cierres (resultados) y archivos, y tres
+-- vistas con una fila por lote: vista_activas, vista_historico y vista_en_revision.
 --
 -- No cambia nada de lo que usa hoy la web: solo añade. Las marcas siguen en «docs» (seguimiento las lee de allí, sin
 -- copiarlas) y la proforma, los comentarios y los archivos del equipo, en las tablas de «Mis subastas».
@@ -8,9 +8,11 @@
 --  * Lo que no se sabe va vacío (null), nunca 0 ni «sin pujas». El texto original de la ficha se conserva en *_texto y en
 --    subastas.ficha.
 --  * lecturas solo crece: ni la carga la corrige.
---  * Un resultado distinto de «sin_dato» exige fuente y fecha. La carga diaria no toca los resultados.
+--  * Un resultado solo sale de «cierres»: una lectura hecha después de cerrar, con su fuente y su fecha. Una lectura
+--    anterior al cierre nunca se da por resultado. «con_pujas» es la puja más alta, no una adjudicación confirmada.
 --  * Los datos oficiales solo los escribe la clave secreta, con cargar_subastas (todo o nada). La web solo los lee.
---  * Nada se borra: un lote o un bien que ya no sale en la ficha queda con vigente = false.
+--  * Nada se borra: un lote o un bien que ya no sale en la ficha queda con vigente = false. (Excepción: la ficha de un mapa
+--    que se ha borrado del almacenamiento.)
 
 create table public.subastas (
   sub text primary key check (sub ~ '^SUB-[A-Z0-9]{2,8}-[0-9]{4}-[A-Z0-9]+$'),
@@ -43,15 +45,8 @@ create table public.lotes (
   tramos numeric, tramos_texto text,
   cantidad_reclamada numeric, cantidad_reclamada_texto text,
   vigente boolean not null default true,
-  resultado text not null default 'sin_dato'
-    check (resultado in ('sin_dato', 'adjudicada', 'con_pujas', 'desierta', 'suspendida', 'cancelada')),
-  precio_cierre numeric check (precio_cierre > 0),
-  resultado_fuente text,
-  resultado_fecha timestamptz,
   unique (sub, lote),
-  check (id = sub || '_' || lote),
-  check (resultado = 'sin_dato' or (resultado_fuente is not null and resultado_fecha is not null)),
-  check (precio_cierre is null or resultado in ('adjudicada', 'con_pujas'))
+  check (id = sub || '_' || lote)
 );
 
 create table public.bienes (
@@ -92,20 +87,44 @@ create table public.lecturas (
   check (importe is null or pujas = 'con_pujas')
 );
 
--- Solo la ficha de cada archivo: el archivo está en «ruta» (almacenamiento) o, si no se ha copiado, en «url» (el Portal)
+-- Resultado de cada lote, uno por fuente. Sin referencia a «lotes»: la app de cierres conoce muchas subastas anteriores al
+-- panel, y de esas solo se tiene este resumen.
+create table public.cierres (
+  id text not null,                -- SUB_lote
+  fuente text not null check (fuente in ('app_cierres', 'boe_sesion')),
+  sub text not null,
+  lote text not null,
+  leida timestamptz not null,
+  fecha_conclusion timestamptz not null,   -- la real, con las prórrogas por pujas de última hora
+  resultado text not null check (resultado in ('sin_dato', 'con_pujas', 'adjudicada', 'desierta')),
+  precio_cierre numeric check (precio_cierre > 0),
+  estado_portal text, grupo text, provincia text, municipio text, municipio_ine text, tipos text, n_bienes integer,
+  valor_subasta numeric, tasacion numeric check (tasacion > 0),
+  lat double precision, lon double precision, ubicacion_precision text,
+  url_ficha text,
+  primary key (id, fuente),
+  check (id = sub || '_' || lote),
+  check (leida > fecha_conclusion),
+  check ((precio_cierre is not null) = (resultado in ('con_pujas', 'adjudicada')))
+);
+create index cierres_sub on public.cierres (sub);
+
+-- Solo la ficha de cada archivo: el archivo está en «ruta» (almacenamiento «panel») o, si no se ha copiado, en «url» (Portal)
 create table public.archivos (
   id bigint generated always as identity primary key,
   sub text not null references public.subastas (sub),
   lote text,
-  tipo text not null check (tipo in ('documento', 'anuncio', 'foto', 'mapa')),
+  bien integer,
+  tipo text not null check (tipo in ('documento', 'anuncio', 'foto', 'mapa', 'satelite')),
   nombre text not null,
-  url text not null,
+  url text,
+  ruta text,
+  clave text not null generated always as (coalesce(url, ruta)) stored,
   sha256 text,
   tipo_mime text,
   bytes bigint,
-  ruta text,
   leido timestamptz,
-  unique (sub, url)
+  unique (sub, clave)
 );
 
 create table public.cargas (
@@ -118,7 +137,8 @@ create table public.cargas (
 alter table public.docs add column autor uuid;
 create function public.docs_autor() returns trigger language plpgsql set search_path = '' as $$
 begin
-  new.autor := auth.uid();
+  -- una subida con la clave secreta (sin usuario) no borra quién la puso
+  new.autor := coalesce(auth.uid(), case when tg_op = 'UPDATE' then old.autor end);
   return new;
 end $$;
 create trigger docs_autor before insert or update on public.docs for each row execute function public.docs_autor();
@@ -190,17 +210,35 @@ begin
   on conflict do nothing;
   get diagnostics n_lecturas = row_count;
 
-  insert into public.archivos (sub, lote, tipo, nombre, url, sha256, tipo_mime, bytes, leido)
-    select sub, lote, tipo, nombre, url, sha256, tipo_mime, bytes, leido
+  -- Se queda la lectura más reciente de cada fuente; una sin dato no tapa un resultado
+  insert into public.cierres as t
+    select * from jsonb_populate_recordset(null::public.cierres, coalesce(datos -> 'cierres', '[]'::jsonb))
+  on conflict (id, fuente) do update set
+    leida = excluded.leida, fecha_conclusion = excluded.fecha_conclusion, resultado = excluded.resultado,
+    precio_cierre = excluded.precio_cierre, estado_portal = excluded.estado_portal, grupo = excluded.grupo,
+    provincia = excluded.provincia, municipio = excluded.municipio, municipio_ine = excluded.municipio_ine,
+    tipos = excluded.tipos, n_bienes = excluded.n_bienes, valor_subasta = excluded.valor_subasta, tasacion = excluded.tasacion,
+    lat = excluded.lat, lon = excluded.lon, ubicacion_precision = excluded.ubicacion_precision, url_ficha = excluded.url_ficha
+  where excluded.leida >= t.leida and (excluded.resultado <> 'sin_dato' or t.resultado = 'sin_dato');
+
+  insert into public.archivos (sub, lote, bien, tipo, nombre, url, ruta, sha256, tipo_mime, bytes, leido)
+    select sub, lote, bien, tipo, nombre, url, ruta, sha256, tipo_mime, bytes, leido
     from jsonb_populate_recordset(null::public.archivos, datos -> 'archivos')
-  on conflict (sub, url) do update set
-    lote = excluded.lote, tipo = excluded.tipo, nombre = excluded.nombre, sha256 = coalesce(excluded.sha256, archivos.sha256),
+  on conflict (sub, clave) do update set
+    lote = excluded.lote, bien = excluded.bien, tipo = excluded.tipo, nombre = excluded.nombre,
+    ruta = coalesce(excluded.ruta, archivos.ruta), sha256 = coalesce(excluded.sha256, archivos.sha256),
     tipo_mime = coalesce(excluded.tipo_mime, archivos.tipo_mime), bytes = coalesce(excluded.bytes, archivos.bytes),
     leido = excluded.leido;
+  -- Los mapas de las subastas que dejan de estar activas se borran del almacenamiento: también su ficha
+  if exists (select 1 from jsonb_array_elements(datos -> 'archivos') a where a ->> 'tipo' in ('mapa', 'satelite')) then
+    delete from public.archivos where tipo in ('mapa', 'satelite')
+      and ruta not in (select a ->> 'ruta' from jsonb_array_elements(datos -> 'archivos') a where a ->> 'ruta' is not null);
+  end if;
 
   r := jsonb_build_object('subastas', jsonb_array_length(datos -> 'subastas'), 'lotes', jsonb_array_length(datos -> 'lotes'),
     'bienes', jsonb_array_length(datos -> 'bienes'), 'archivos', jsonb_array_length(datos -> 'archivos'),
-    'lecturas_nuevas', n_lecturas);
+    'lecturas_nuevas', n_lecturas,
+    'cierres', jsonb_array_length(coalesce(datos -> 'cierres', '[]'::jsonb)));
   insert into public.cargas (resumen) values (r);
   return r;
 end $$;
@@ -221,28 +259,40 @@ create view public.seguimiento with (security_invoker = true) as
   left join m g on g.clave = b.sub
   where b.vigente and (p.clave is not null or g.clave is not null);
 
+-- El resultado que vale de cada lote: el que tiene dato y, si hay varios, el leído más tarde.
+create view public.resultados with (security_invoker = true) as
+  select distinct on (id) *,
+    (select count(distinct (x.resultado, x.precio_cierre)) > 1 from public.cierres x
+     where x.id = c.id and x.resultado <> 'sin_dato') as fuentes_distintas
+  from public.cierres c
+  order by id, (resultado = 'sin_dato'), leida desc;
+
 -- Una fila por lote con todo resumido. La usan las tres vistas.
 create view public.vista_lotes with (security_invoker = true) as
-  select l.id, l.sub, l.lote, s.activa,
-    case when s.activa and s.fecha_conclusion < now() then 'Fecha de cierre pasada, por confirmar'
+  select l.id, l.sub, l.lote, s.activa and c.id is null as activa,
+    case when c.id is not null then 'Terminada'
+         when s.activa and s.fecha_conclusion < now() then 'Fecha de cierre pasada, por confirmar'
          when s.activa then coalesce(s.estado_portal, 'Activa')
          when s.falta_desde < s.fecha_conclusion then 'Dejó de salir antes de su fecha de cierre'
          else 'Terminada' end as situacion,
-    s.grupo, s.tipo_subasta, s.autoridad, s.fecha_inicio, s.fecha_conclusion,
+    s.grupo, s.tipo_subasta, s.autoridad, s.fecha_inicio, coalesce(c.fecha_conclusion, s.fecha_conclusion) as fecha_conclusion,
     l.valor_subasta, l.tasacion, l.deposito, l.puja_minima, l.cantidad_reclamada,
     b.n_bienes, b.tipos, b.direccion, b.municipio, b.provincia, b.ref_catastral, b.ocupacion, b.cargas, b.cargas_texto,
     b.lat, b.lon, b.direccion_dudosa,
     u.pujas, u.leida as pujas_leidas, i.importe as ultima_puja, i.leida as ultima_puja_leida,
     (select count(*) from public.lecturas x where x.lote_id = l.id) as n_lecturas,
-    (select count(*) from public.archivos a where a.sub = l.sub and (a.lote is null or a.lote = l.lote)) as n_archivos,
+    (select count(*) from public.archivos a where a.sub = l.sub and a.tipo not in ('mapa', 'satelite') and (a.lote is null or a.lote = l.lote)) as n_archivos,
     g.n_revision, g.n_descartados,
     m.estado as mi_subasta,
-    l.resultado, l.precio_cierre, l.resultado_fuente, l.resultado_fecha,
-    round(100 * l.precio_cierre / nullif(l.valor_subasta, 0), 1) as cierre_pct_valor,
-    round(100 * l.precio_cierre / l.tasacion, 1) as cierre_pct_tasacion,
+    coalesce(c.resultado, 'sin_dato') as resultado, c.precio_cierre, c.fuente as resultado_fuente, c.leida as resultado_fecha,
+    coalesce(c.fuentes_distintas, false) as fuentes_distintas,
+    round(100 * c.precio_cierre / nullif(l.valor_subasta, 0), 1) as cierre_pct_valor,
+    round(100 * c.precio_cierre / l.tasacion, 1) as cierre_pct_tasacion,
     s.url_ficha
   from public.lotes l
   join public.subastas s using (sub)
+  -- solo si se leyó después de la fecha que tiene ahora: si la subasta se reabre, el resultado viejo no cuenta
+  left join public.resultados c on c.id = l.id and c.leida > s.fecha_conclusion
   left join lateral (
     select count(*) as n_bienes, string_agg(distinct coalesce(x.subtipo, x.clase), ', ') as tipos,
       string_agg(distinct x.direccion, ' · ') as direccion,
@@ -272,30 +322,43 @@ create view public.vista_activas with (security_invoker = true) as
     n_archivos, n_lecturas, n_revision, n_descartados, mi_subasta, grupo, tipo_subasta, autoridad, url_ficha
   from public.vista_lotes where activa;
 
+-- Las del panel y, debajo, las que solo conoce la app de cierres (en_panel = false: sin ficha, pujas ni archivos)
 create view public.vista_historico with (security_invoker = true) as
-  select id, sub, lote, situacion, fecha_inicio, fecha_conclusion,
-    resultado, precio_cierre, cierre_pct_valor, cierre_pct_tasacion, resultado_fuente, resultado_fecha,
+  select id, sub, lote, true as en_panel, situacion, fecha_inicio, fecha_conclusion,
+    resultado, precio_cierre, cierre_pct_valor, cierre_pct_tasacion, resultado_fuente, resultado_fecha, fuentes_distintas,
     pujas, pujas_leidas, ultima_puja, ultima_puja_leida, valor_subasta, tasacion, deposito, puja_minima, cantidad_reclamada,
     n_bienes, tipos, direccion, direccion_dudosa, municipio, provincia, ref_catastral, ocupacion, cargas, cargas_texto, lat, lon,
     n_archivos, n_lecturas, n_revision, n_descartados, mi_subasta, grupo, tipo_subasta, autoridad, url_ficha
-  from public.vista_lotes where not activa;
+  from public.vista_lotes where not activa
+  union all
+  select c.id, c.sub, c.lote, false, 'Terminada', null, c.fecha_conclusion,
+    c.resultado, c.precio_cierre, round(100 * c.precio_cierre / nullif(c.valor_subasta, 0), 1),
+    round(100 * c.precio_cierre / c.tasacion, 1), c.fuente, c.leida, c.fuentes_distintas,
+    null, null, null, null, c.valor_subasta, c.tasacion, null, null, null,
+    c.n_bienes, c.tipos, null, false, c.municipio, c.provincia, null, null, null, null, c.lat, c.lon,
+    0, 0, 0, 0, null, c.grupo, null, null, c.url_ficha
+  from public.resultados c
+  where not exists (select 1 from public.lotes l where l.id = c.id and l.vigente);
 
 create view public.vista_en_revision with (security_invoker = true) as
   select * from public.vista_lotes where n_revision > 0;
 
 -- ------------------------------------------------------------------ permisos
 
-revoke all on public.subastas, public.lotes, public.bienes, public.lecturas, public.archivos, public.cargas, public.seguimiento,
+revoke all on public.subastas, public.lotes, public.bienes, public.lecturas, public.cierres, public.archivos, public.cargas,
+  public.seguimiento, public.resultados,
   public.vista_lotes, public.vista_activas, public.vista_historico, public.vista_en_revision from anon, authenticated, service_role;
-grant select on public.subastas, public.lotes, public.bienes, public.lecturas, public.archivos, public.cargas, public.seguimiento,
+grant select on public.subastas, public.lotes, public.bienes, public.lecturas, public.cierres, public.archivos, public.cargas,
+  public.seguimiento, public.resultados,
   public.vista_lotes, public.vista_activas, public.vista_historico, public.vista_en_revision to authenticated, service_role;
-grant insert, update on public.subastas, public.lotes, public.bienes, public.archivos to service_role;
+grant insert, update on public.subastas, public.lotes, public.bienes, public.cierres, public.archivos to service_role;
+grant delete on public.archivos to service_role;
 grant insert on public.lecturas, public.cargas to service_role;   -- sin update: el historial no se corrige
 revoke all on function public.cargar_subastas(jsonb), public.docs_autor() from public, anon, authenticated;
 grant execute on function public.cargar_subastas(jsonb) to service_role;
 
 do $$ declare t text; begin
-  foreach t in array array['subastas', 'lotes', 'bienes', 'lecturas', 'archivos', 'cargas'] loop
+  foreach t in array array['subastas', 'lotes', 'bienes', 'lecturas', 'cierres', 'archivos', 'cargas'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy %I on public.%I for select to authenticated using (true)', t || ': leer con sesion', t);
   end loop;
