@@ -94,6 +94,18 @@ el visor de la página la lee con la sesión de quien ha entrado. Las ven todos 
   del artefacto eran archivos `/_blob/…` del panel de Claude, que no existen en GitHub Pages: al copiar de nuevo la página
   del artefacto hay que volver a aplicar los cambios marcados «Web propia» y «PDF.js 5.6.205» de `pagina.html`.
 
+Las tablas nuevas (`subastas`, `lotes`, `bienes`, `lecturas`, `cierres`, `archivos` y sus vistas) las llena cada día el
+flujo de `sema-subastas-boe` con `tools/cargar_tablas.py`; antes, `tools/leer_cierres.py` vuelve a leer en el Portal, sin
+sesión, cómo acabaron las subastas que ya han cerrado. El Histórico toma de ellas el resultado y el precio de los lotes del
+panel (`sp_resultados`, de `vista_historico`); las subastas que nunca estuvieron en el panel siguen saliendo de `sp_cierres`.
+Prueba: `node supabase/pruebas/prueba_historico.js`. Al copiar de nuevo la página del artefacto hay que volver a aplicar
+los cambios de `sp_resultados` en `historico.js`, `historico-mapa.js` y `pagina.html`.
+
+La descarga diaria de las 09:17 no lee las marcas de la web, sino la última lista guardada en Google Drive (desde el panel
+de Claude o con `tools/desde_pc.py`). El botón de la web sí usa las marcas de la web.
+
+Supabase pausa los proyectos gratuitos que pasan una semana sin actividad; la subida diaria debería evitarlo.
+
 ## Ejecutar los programas en el PC y actualizar la web
 
 `tools/desde_pc.py` ejecuta un programa del PC y sube su resultado a Supabase, sin pasar por GitHub:
@@ -108,15 +120,3 @@ Prueba: `python supabase/pruebas/prueba_desde_pc.py`.
 
 No usar los pasos de «Probarla» y 6 para actualizar una web en marcha: suben todas las tablas de la copia del PC, y si esa
 copia es antigua sustituyen a las del día y borran los mapas que no tenga.
-
-Las tablas nuevas (`subastas`, `lotes`, `bienes`, `lecturas`, `cierres`, `archivos` y sus vistas) las llena cada día el
-flujo de `sema-subastas-boe` con `tools/cargar_tablas.py`; antes, `tools/leer_cierres.py` vuelve a leer en el Portal, sin
-sesión, cómo acabaron las subastas que ya han cerrado. El Histórico toma de ellas el resultado y el precio de los lotes del
-panel (`sp_resultados`, de `vista_historico`); las subastas que nunca estuvieron en el panel siguen saliendo de `sp_cierres`.
-Prueba: `node supabase/pruebas/prueba_historico.js`. Al copiar de nuevo la página del artefacto hay que volver a aplicar
-los cambios de `sp_resultados` en `historico.js`, `historico-mapa.js` y `pagina.html`.
-
-La descarga diaria de las 09:17 no lee las marcas de la web, sino la última lista guardada en Google Drive desde el panel de
-Claude. El botón de la web sí usa las marcas de la web.
-
-Supabase pausa los proyectos gratuitos que pasan una semana sin actividad; la subida diaria debería evitarlo.
