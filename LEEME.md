@@ -94,8 +94,20 @@ el visor de la página la lee con la sesión de quien ha entrado. Las ven todos 
   del artefacto eran archivos `/_blob/…` del panel de Claude, que no existen en GitHub Pages: al copiar de nuevo la página
   del artefacto hay que volver a aplicar los cambios marcados «Web propia» y «PDF.js 5.6.205» de `pagina.html`.
 
-La tabla de cierres (`sp_cierres`) sale de la app de cierres del PC, no del flujo de GitHub: la web conserva la última
-que se subió. Para actualizarla, volver a preparar y subir los datos desde el PC (pasos de «Probarla» y 6).
+## Ejecutar los programas en el PC y actualizar la web
+
+`tools/desde_pc.py` ejecuta un programa del PC y sube su resultado a Supabase, sin pasar por GitHub:
+
+- `python tools/desde_pc.py historico <BOE HISTORICO>`: la app del Histórico y su tabla de cierres (`sp_cierres`), que no
+  sale del flujo de la nube. Solo cambia ese archivo, y no lo sube si perdería subastas que la web ya tiene.
+- `python tools/desde_pc.py descargas <sema-subastas-boe>/sema_github.py`: la descarga con la sesión del BOE de lo que está
+  «En revisión» en la web. Guarda también esa lista en Google Drive, que es la que usa la descarga de las 09:17. Se ejecuta
+  con el Python del descargador (`%LOCALAPPDATA%\DescargarSubastaBOE\entorno`).
+
+Prueba: `python supabase/pruebas/prueba_desde_pc.py`.
+
+No usar los pasos de «Probarla» y 6 para actualizar una web en marcha: suben todas las tablas de la copia del PC, y si esa
+copia es antigua sustituyen a las del día y borran los mapas que no tenga.
 
 Las tablas nuevas (`subastas`, `lotes`, `bienes`, `lecturas`, `cierres`, `archivos` y sus vistas) las llena cada día el
 flujo de `sema-subastas-boe` con `tools/cargar_tablas.py`; antes, `tools/leer_cierres.py` vuelve a leer en el Portal, sin
