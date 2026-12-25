@@ -264,7 +264,7 @@ dash.calc('sp_cal_puntos', {
         l.push(d.ev.map(function (t) { return t.titulo; }).join(' · ') + ' este día');
         l.push(r.sub + (r.lote ? ' · lote ' + r.lote : '') + ' · ' + (r.subtipo || 'inmueble')
           + (r.valor_ref != null ? ' · ' + (Number(r.n_lotes) > 1 ? 'desde ' : '') + SP.eur.format(r.valor_ref) : ''));
-        l.push([r.grupo, r.situacion, r.marca === 'revision' ? 'en revisión' : r.marca === 'archivada' ? 'archivado' : null].filter(Boolean).join(' · '));
+        l.push([r.grupo, r.situacion, r.marca === 'revision' ? 'en revisión' : null].filter(Boolean).join(' · '));
         l.push(PUNTO[r.precision] || PUNTO.municipio);
         if (d.n > 1) l.push(d.n + ' inmuebles en este mismo punto');
         l.push('Pulsa para ver la ficha de su subasta');

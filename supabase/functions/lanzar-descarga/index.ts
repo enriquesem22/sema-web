@@ -64,8 +64,8 @@ async function github(ruta: string, init: RequestInit = {}) {
   });
 }
 
-/** Códigos SUB con algún inmueble «En revisión» en la web (las mismas reglas que SP.subDeMarca y SP.terminada del panel:
- *  las que ya han terminado están en «Archivadas» y no se descargan). */
+/** Códigos SUB con algún inmueble «En revisión» en la web (las mismas reglas que SP.subDeMarca y sp_marcas del panel: las
+ *  que ya no se celebran están en «Histórico» y no se descargan). */
 async function enRevision(): Promise<string[]> {
   const q = "/rest/v1/docs?select=path,data&path=like." + encodeURIComponent(MARCAS + "*") + "&limit=5000";
   const filas: { path: string; data: Record<string, unknown> }[] = await supabase(q);
@@ -77,8 +77,7 @@ async function enRevision(): Promise<string[]> {
     if (SUB_OK.test(sub)) subs.add(sub);
   }
   if (!subs.size) return [];
-  const fin: { sub: string }[] = await supabase("/rest/v1/subastas?select=sub&activa=is.false&fecha_conclusion=lte." +
-    encodeURIComponent(new Date().toISOString()) + "&sub=in.(" + [...subs].join(",") + ")");
+  const fin: { sub: string }[] = await supabase("/rest/v1/subastas?select=sub&activa=is.false&sub=in.(" + [...subs].join(",") + ")");
   for (const f of fin) subs.delete(f.sub);
   return [...subs].sort();
 }

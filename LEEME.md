@@ -51,19 +51,18 @@ python -m http.server 8765 --directory docs
 8. Actualización diaria: añadir `integracion/paso7-portal.yml` al flujo «Portal de Subastas» del repositorio
    `sema-subastas-boe` y crear allí los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`.
 
-## Archivadas
+## Pestañas y subastas terminadas
 
-Una subasta «En revisión» pasa sola a la pestaña «Archivadas» cuando termina: ha pasado su fecha de conclusión y no sale en
-la última búsqueda de «Celebrándose». La fecha sola no basta: las pujas de última hora la prorrogan y una subasta suspendida
-y reanudada conserva en la ficha la antigua. Si se reanuda, vuelve sola a «En revisión».
+«En revisión» y «Descartadas» solo enseñan subastas activas: las que salen en la última búsqueda de «Celebrándose». Al terminar,
+una subasta sale de las dos y queda en «Histórico», esté marcada o no. Se mira la búsqueda y no la fecha de conclusión porque
+las pujas de última hora la prorrogan y una subasta suspendida y reanudada conserva en la ficha la antigua.
 
-- No se guarda nada: en Supabase la marca sigue siendo `revision` y `sp_marcas` (cálculo de `pagina.html`) la enseña como
-  `archivada`. Las guardadas son `sp_marcas_guardadas`. La vista `vista_en_revision` de Supabase sigue contando las dos.
-- La función `lanzar-descarga` aplica la misma regla (`SP.terminada`): el botón del BOE no descarga las archivadas. Si se
-  cambia, hay que volver a desplegarla.
-- No es lo mismo que «Archivar» en el Histórico, que saca una subasta de sus cifras. Estas siguen contando.
-- Prueba: `node supabase/pruebas/prueba_archivadas.js`. Al copiar de nuevo la página del artefacto hay que volver a aplicar
-  estos cambios de `pagina.html` (buscar `archivada`).
+- Las marcas guardadas no cambian: si una subasta se reanuda, vuelve sola a su pestaña. `sp_marcas` (cálculo de `pagina.html`)
+  es lo que lee el panel y `sp_marcas_guardadas`, lo que hay en Supabase.
+- La función `lanzar-descarga` aplica la misma regla: el botón del BOE no descarga las terminadas. Si se cambia, hay que
+  volver a desplegarla.
+- Prueba: `node supabase/pruebas/prueba_marcas.js`. Al copiar de nuevo la página del artefacto hay que volver a aplicar estos
+  cambios de `pagina.html` (`sp_marcas`, `SP.filasLista` y `pintarMarcaBien`).
 
 ## Mis subastas
 

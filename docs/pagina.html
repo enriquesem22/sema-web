@@ -39,7 +39,7 @@
 .sv-marca-btns{display:flex;flex-wrap:wrap;gap:var(--cds-gap-sm);align-items:center}
 .sv-marca-label{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);margin-right:var(--cds-gap-xs)}
 .sv-marca .sv-btn[aria-pressed="true"][data-sp-marcar="revision"]{background-color:var(--color-warn);border-color:var(--color-warn);color:var(--color-bg)}
-.sv-marca .sv-btn[aria-pressed="true"]:is([data-sp-marcar="descartada"],[data-sp-marcar="archivada"]){background-color:var(--color-fg);border-color:var(--color-fg);color:var(--color-bg)}
+.sv-marca .sv-btn[aria-pressed="true"][data-sp-marcar="descartada"]{background-color:var(--color-fg);border-color:var(--color-fg);color:var(--color-bg)}
 .sv-marca .sv-btn:disabled{opacity:.6;cursor:progress}
 .sv-detail{display:grid;gap:var(--cds-gap-md);align-content:start;min-width:0;position:sticky;top:56px;max-height:calc(100vh - 72px);overflow:auto}
 .sv-kv{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px var(--cds-gap-md);margin:0;font-size:var(--cds-font-size-caption);line-height:1.45}
@@ -99,7 +99,6 @@
       <button type="button" class="sv-prov" data-sp-vista="" aria-pressed="true">Subastas<span class="sv-tab-n" data-draw="sp-vista-n" data-source="sp_vistas" data-field="n" data-where="vista=listado">—</span></button>
       <button type="button" class="sv-prov" data-sp-vista="revision" aria-pressed="false">En revisión<span class="sv-tab-n" data-draw="sp-vista-n" data-source="sp_vistas" data-field="n" data-where="vista=revision">—</span></button>
       <button type="button" class="sv-prov" data-sp-vista="descartada" aria-pressed="false">Descartadas<span class="sv-tab-n" data-draw="sp-vista-n" data-source="sp_vistas" data-field="n" data-where="vista=descartada">—</span></button>
-      <button type="button" class="sv-prov" data-sp-vista="archivada" aria-pressed="false">Archivadas<span class="sv-tab-n" data-draw="sp-vista-n" data-source="sp_vistas" data-field="n" data-where="vista=archivada">—</span></button>
       <button type="button" class="sv-prov" data-sp-cal="" aria-pressed="false">Calendario</button>
       <button type="button" class="sv-prov" data-sp-hist="" aria-pressed="false">Histórico</button>
       <span class="sv-tab-inm" id="pestana-inmueble" data-sp-inm-tab="" hidden="">
@@ -168,9 +167,8 @@
   <section class="sv-card" id="listado" aria-labelledby="listado-titulo">
     <h2 class="sv-h2" id="listado-titulo" data-sp-no-inm="" data-sp-no-cal="">Subastas</h2>
     <h2 class="sv-h2" id="calendario-titulo" data-sp-solo-cal="">Calendario de las subastas</h2>
-    <p class="sv-note" data-sp-vista-nota="revision" hidden="">Las subastas en las que tienes algún inmueble en revisión en <span data-draw="sp-prov-txt">—</span>, solo con esos inmuebles (en la tabla y en el mapa), sin los filtros de tipo, administración, municipio ni texto. Cuando una subasta termina, pasa sola a «Archivadas».</p>
-    <p class="sv-note" data-sp-vista-nota="archivada" hidden="">Las subastas que tenías en revisión en <span data-draw="sp-prov-txt">—</span> y ya han terminado, solo con esos inmuebles. Llegan aquí solas cuando ha pasado su fecha de conclusión y el Portal ya no las da como «Celebrándose»; si una se reanuda, vuelve a «En revisión». Siguen contando en el Histórico.</p>
-    <p class="sv-note" data-sp-vista-nota="descartada" hidden="">Las subastas en las que has descartado algún inmueble en <span data-draw="sp-prov-txt">—</span>, solo con esos inmuebles. Un inmueble descartado no sale en la pestaña «Subastas» ni en su mapa; para recuperarlo, abre su subasta y pulsa otra vez «Descartado» en ese inmueble.</p>
+    <p class="sv-note" data-sp-vista-nota="revision" hidden="">Las subastas activas en las que tienes algún inmueble en revisión en <span data-draw="sp-prov-txt">—</span>, solo con esos inmuebles (en la tabla y en el mapa), sin los filtros de tipo, administración, municipio ni texto. Cuando una deja de celebrarse, pasa a «Histórico».</p>
+    <p class="sv-note" data-sp-vista-nota="descartada" hidden="">Las subastas activas en las que has descartado algún inmueble en <span data-draw="sp-prov-txt">—</span>, solo con esos inmuebles. Un inmueble descartado no sale en la pestaña «Subastas» ni en su mapa; para recuperarlo, abre su subasta y pulsa otra vez «Descartado» en ese inmueble. Cuando una deja de celebrarse, pasa a «Histórico».</p>
     <div class="sv-boe" id="boe-sesion" data-sp-solo-revision="" hidden="">
       <div class="sv-boe-head">
         <div>
@@ -238,10 +236,10 @@
         <input class="sv-input" type="search" data-sp-q="" placeholder="SUB, calle, municipio, código postal, referencia catastral…" aria-label="Buscar en las subastas">
       </label>
       <button type="button" class="sv-btn" data-sp-reset="" hidden="">Quitar filtros</button>
-      <p class="sv-count" data-sp-no-cal=""><span data-sp-vista-txt=""><b data-draw="sp-n" data-source="sp_n">—</b> subastas con estos filtros</span><span data-sp-vista-txt="revision" hidden=""><b data-draw="sp-n" data-source="sp_n">—</b> subastas con inmuebles en revisión</span><span data-sp-vista-txt="archivada" hidden=""><b data-draw="sp-n" data-source="sp_n">—</b> subastas terminadas que tenías en revisión</span><span data-sp-vista-txt="descartada" hidden=""><b data-draw="sp-n" data-source="sp_n">—</b> subastas con inmuebles descartados</span></p>
+      <p class="sv-count" data-sp-no-cal=""><span data-sp-vista-txt=""><b data-draw="sp-n" data-source="sp_n">—</b> subastas con estos filtros</span><span data-sp-vista-txt="revision" hidden=""><b data-draw="sp-n" data-source="sp_n">—</b> subastas con inmuebles en revisión</span><span data-sp-vista-txt="descartada" hidden=""><b data-draw="sp-n" data-source="sp_n">—</b> subastas con inmuebles descartados</span></p>
     </div>
     <div class="sv-cal" id="calendario" data-sp-cal-sec="" hidden="">
-      <p class="sv-note sv-cal-cuenta"><span data-cal-rev-txt=""><b data-draw="sp-cal-n" data-source="sp_cal_n">—</b> subastas con estos filtros, también las que ya no se celebran.</span><span data-cal-rev-txt="1" hidden=""><b data-draw="sp-cal-n" data-source="sp_cal_n">—</b> subastas en las que tienes algún inmueble en revisión en <span data-draw="sp-prov-txt">—</span>, sin las que ya han terminado (están en «Archivadas») y sin los filtros de tipo, administración, municipio ni texto.</span> Pulsa un día para ver sus subastas, y una subasta para abrir su ficha.</p>
+      <p class="sv-note sv-cal-cuenta"><span data-cal-rev-txt=""><b data-draw="sp-cal-n" data-source="sp_cal_n">—</b> subastas con estos filtros, también las que ya no se celebran.</span><span data-cal-rev-txt="1" hidden=""><b data-draw="sp-cal-n" data-source="sp_cal_n">—</b> subastas activas en las que tienes algún inmueble en revisión en <span data-draw="sp-prov-txt">—</span>, sin los filtros de tipo, administración, municipio ni texto.</span> Pulsa un día para ver sus subastas, y una subasta para abrir su ficha.</p>
       <div class="sv-cal-bar">
         <div class="sv-cal-nav" role="group" aria-label="Mes que se muestra">
           <button type="button" class="sv-btn" data-cal-mover="-1" aria-label="Mes anterior">‹</button>
@@ -312,9 +310,8 @@
         </div>
         <p class="sv-empty" data-sp-vacio="" hidden="">Ninguna subasta cumple estos filtros.</p>
         <p class="sv-empty" data-sp-vacio="revision" hidden="">No tienes ningún inmueble en revisión aquí. Abre una subasta del listado y pulsa «En revisión» en el inmueble que quieras seguir.</p>
-        <p class="sv-empty" data-sp-vacio="archivada" hidden="">No tienes ninguna subasta archivada aquí. Las que tengas en revisión pasan a esta pestaña cuando terminan.</p>
         <p class="sv-empty" data-sp-vacio="descartada" hidden="">No has descartado ningún inmueble aquí.</p>
-        <p class="sv-err" data-sp-err-marcas="" hidden="">No se han podido leer tus marcas (en revisión, archivadas y descartadas).</p>
+        <p class="sv-err" data-sp-err-marcas="" hidden="">No se han podido leer tus marcas (en revisión y descartadas).</p>
         <p class="sv-err" data-sp-err="" hidden="">No se ha podido cargar el listado desde Google Drive.</p>
         <p class="sv-note">El municipio es el de cada bien en su ficha del Portal; si una subasta tiene bienes en varios, salen todos los que cumplen el filtro. ⚠: la dirección de la ficha no coincide con la oficial. Pulsa una fila para ver la ficha completa, con la dirección de cada bien. En las subastas con varios lotes el Portal da el valor de cada lote; aquí se muestra el menor («desde»).</p>
       </div>
@@ -658,12 +655,11 @@
       <div class="sv-marca-btns" role="group" aria-label="Tu marca para este bien">
         <span class="sv-marca-label">Para mí</span>
         <button type="button" class="sv-btn" data-sp-marcar="revision" aria-pressed="false">En revisión</button>
-        <button type="button" class="sv-btn" data-sp-marcar="archivada" aria-pressed="false" hidden="">Archivado</button>
         <button type="button" class="sv-btn" data-sp-marcar="descartada" aria-pressed="false">Descartado</button>
       </div>
       <p class="sv-note" data-sp-marca-txt="revision" hidden="">En revisión desde el <span data-b-marca-fecha=""></span>. Pulsa otra vez «En revisión» para quitarle la marca.</p>
-      <p class="sv-note" data-sp-marca-txt="archivada" hidden="">En «Archivadas»: lo marcaste el <span data-b-marca-fecha=""></span> y su subasta ya ha terminado. Pulsa otra vez «Archivado» para quitarle la marca.</p>
       <p class="sv-note" data-sp-marca-txt="descartada" hidden="">Descartado el <span data-b-marca-fecha=""></span>: ya no sale en la pestaña «Subastas» ni en su mapa, sino en «Descartadas». Pulsa otra vez «Descartado» para recuperarlo.</p>
+      <p class="sv-note" data-sp-marca-txt="terminada" hidden="">Esta subasta ya no se celebra: está en «Histórico».</p>
       <p class="sv-err" data-sp-marca-error="" hidden="">No se ha podido guardar la marca. Vuelve a intentarlo.</p>
       <p class="sv-note" data-sp-lista-estado="enviando" hidden="">Guardando en tu Google Drive la lista de subastas en revisión…</p>
       <p class="sv-note" data-sp-lista-estado="enviada" hidden="">Lista de descargas actualizada en tu Google Drive: la descarga con tu sesión del BOE (GitHub y el programa del escritorio) ya la tiene en cuenta.</p>
@@ -815,16 +811,9 @@ window.SP = window.SP || {};
   /* Marcas de cada persona (en revisión / descartada) POR INMUEBLE, guardadas en su espacio privado del panel
      (data/users/<id>/sema/marcas/<clave del bien>). Una marca antigua puesta a una subasta entera (id = su código SUB)
      cuenta para todos sus bienes que no tengan marca propia.
-     Web propia: «archivada» no se guarda. Es una marca «revision» cuya subasta ya ha terminado (SP.marcasAlDia). */
-  SP.VISTAS = { revision: 'revision', archivada: 'archivada', descartada: 'descartada' };
-  /* Terminada: ha pasado su fecha de conclusión y no sale en la última búsqueda de «Celebrándose». La fecha sola no basta:
-     las pujas de última hora la prorrogan (hasta 24 h) y una subasta suspendida y reanudada conserva en la ficha la antigua.
-     La función «lanzar-descarga» de Supabase usa la misma regla: si cambia aquí, cambiarla allí. */
-  SP.terminada = function (r) { return !!r && Number(r.activa) !== 1 && new Date(r.fecha_conclusion || NaN) <= new Date(); };
-  SP.marcasAlDia = function (marcas, subastas) {
-    var fin = new Set(subastas.filter(SP.terminada).map(function (r) { return r.sub; }));
-    return marcas.map(function (x) { return x && x.estado === 'revision' && fin.has(SP.subDeMarca(x)) ? Object.assign({}, x, { estado: 'archivada' }) : x; });
-  };
+     Web propia: solo cuentan en las subastas activas (las que salen en la última búsqueda de «Celebrándose»). Al terminar, la
+     subasta queda en «Histórico», esté marcada o no. La marca sigue guardada: si una suspendida se reanuda, vuelve a su pestaña. */
+  SP.VISTAS = { revision: 'revision', descartada: 'descartada' };
   SP.vista = function (p) { return SP.VISTAS[(p || {}).sp_vista] || ''; };
   SP.mapaMarcas = function (marcas) {
     var m = new Map();
@@ -836,20 +825,21 @@ window.SP = window.SP || {};
   SP.marcaBien = function (mk, b) { return mk.get(SP.claveBien(b)) || mk.get(b.sub) || null; };
   SP.estadoBien = function (mk, b) { var x = SP.marcaBien(mk, b); return x ? x.estado : ''; };
   /* Bienes de una subasta que salen en una pestaña. «Subastas»: los que cumplen los filtros, sin los descartados.
-     «En revisión», «Archivadas» y «Descartadas»: los que tienen esa marca y están en la provincia elegida (sin los demás filtros). */
+     «En revisión» y «Descartadas»: los que tienen esa marca y están en la provincia elegida (sin los demás filtros). */
   SP.bienesDeFila = function (r, lista, p, vista, mk, todas) {
     if (vista) return SP.bienesQueCumplen(r, lista, p, { sinTipo: true, todas: true }).filter(function (b) { return SP.estadoBien(mk, b) === vista; });
     return SP.bienesQueCumplen(r, lista, p, { conMun: true, todas: !!todas }).filter(function (b) { return SP.estadoBien(mk, b) !== 'descartada'; });
   };
   /* Filas del listado de una pestaña (una por subasta). «Subastas»: activas con algún bien que cumple los filtros y no
-     está descartado. «En revisión», «Archivadas» y «Descartadas»: las que tienen algún bien con esa marca en la provincia elegida
-     (también las que ya no se celebran), solo con esos bienes, sin los filtros de tipo, administración, municipio ni texto.
+     está descartado. «En revisión» y «Descartadas»: las activas que tienen algún bien con esa marca en la provincia
+     elegida, solo con esos bienes, sin los filtros de tipo, administración, municipio ni texto.
      todas: en «Subastas», también las que ya no se celebran (para el calendario). */
   SP.filasLista = function (subastas, bienes, marcas, p, vista, todas) {
     var q = SP.norm(p.sp_q || ''), bm = SP.porSubasta(bienes), mk = SP.mapaMarcas(marcas), rs = [], vistas = new Set();
     subastas.forEach(function (r) {
       var todos = bm.get(r.sub) || [], bs;
       vistas.add(r.sub);
+      if (vista && Number(r.activa) !== 1) return;
       if (vista) {
         bs = SP.bienesDeFila(r, todos, p, vista, mk);
         if (!bs.length) {
@@ -875,7 +865,6 @@ window.SP = window.SP || {};
         municipio_orden: (bs[0] && (bs[0].municipio || bs[0].localidad)) || '~',
         n_bienes: todos.length,
         n_revision: todos.filter(function (b) { return SP.estadoBien(mk, b) === 'revision'; }).length,
-        n_archivados: todos.filter(function (b) { return SP.estadoBien(mk, b) === 'archivada'; }).length,
         n_descartados: todos.filter(function (b) { return SP.estadoBien(mk, b) === 'descartada'; }).length,
         situacion: Number(r.activa) === 1 ? 'Celebrándose' : 'Ya no se celebra'
       }));
@@ -957,12 +946,17 @@ window.SP = window.SP || {};
 
 <script>
 /* Valores calculados a partir de las tablas */
-/* Web propia: todo el panel lee las marcas de aquí; las guardadas están en sp_marcas_guardadas (motor/fuentes.js) */
+/* Web propia: todo el panel lee las marcas de aquí; las guardadas están en sp_marcas_guardadas (motor/fuentes.js). Las
+   descartadas ya terminadas se quedan para que el calendario siga sin enseñarlas. La función «lanzar-descarga» de Supabase
+   usa la misma regla: si cambia aquí, cambiarla allí. */
 dash.calc('sp_marcas', {
   title: 'Tus marcas',
-  description: 'La marca de cada inmueble: revision, descartada o archivada. archivada es una marca guardada como «En revisión» cuya subasta ya ha terminado: ha pasado su fecha de conclusión y no sale en la última búsqueda de «Celebrándose».',
+  description: 'La marca de cada inmueble (revision o descartada), sin las «En revisión» de subastas que ya no se celebran: esas están en Histórico.',
   inputs: ['sp_marcas_guardadas', 'sp_subastas'],
-  fn: (marcas, subastas) => SP.marcasAlDia(marcas, subastas)
+  fn: (marcas, subastas) => {
+    const fin = new Set(subastas.filter((r) => Number(r.activa) !== 1).map((r) => r.sub));
+    return marcas.filter((m) => m.estado !== 'revision' || !fin.has(SP.subDeMarca(m)));
+  }
 });
 
 dash.calc('sp_ccaa', {
@@ -1038,18 +1032,18 @@ dash.calc('sp_tipos', {
 
 dash.calc('sp_lista', {
   title: 'Subastas del listado',
-  description: 'Filas de la pestaña elegida, una por subasta. «Subastas»: activas con algún bien que cumple los filtros (provincia, tipo y municipio de cada bien) y que no has descartado, con la administración y el texto elegidos. «En revisión», «Archivadas» (en revisión y ya terminadas) y «Descartadas»: las que tienen algún bien con esa marca en la provincia elegida, solo con esos bienes. bienes_tipos y bienes_ubicacion son el tipo y el municipio (de su ficha, sin repetir) de esos bienes; valor_ref es el valor de subasta o, con varios lotes, el menor; n_revision, n_archivados y n_descartados, cuántos de sus n_bienes tienes en revisión, archivados o descartados (tus marcas son por bien).',
+  description: 'Filas de la pestaña elegida, una por subasta. «Subastas»: activas con algún bien que cumple los filtros (provincia, tipo y municipio de cada bien) y que no has descartado, con la administración y el texto elegidos. «En revisión» y «Descartadas»: las activas que tienen algún bien con esa marca en la provincia elegida, solo con esos bienes. bienes_tipos y bienes_ubicacion son el tipo y el municipio (de su ficha, sin repetir) de esos bienes; valor_ref es el valor de subasta o, con varios lotes, el menor; n_revision y n_descartados, cuántos de sus n_bienes tienes en revisión o descartados (tus marcas son por bien).',
   inputs: ['sp_subastas', 'sp_bienes', 'sp_marcas'],
   fn: (subastas, bienes, marcas) => { const p = dash.params() || {}; return SP.filasLista(subastas, bienes, marcas, p, SP.vista(p)); }
 });
 
 dash.calc('sp_vistas', {
   title: 'Subastas de cada pestaña',
-  description: 'Cuántas subastas tiene cada pestaña del listado con la provincia y los filtros elegidos: Subastas (con algún bien sin descartar), En revisión, Archivadas y Descartadas (con algún bien con esa marca).',
+  description: 'Cuántas subastas tiene cada pestaña del listado con la provincia y los filtros elegidos: Subastas (con algún bien sin descartar), En revisión y Descartadas (activas con algún bien con esa marca).',
   inputs: ['sp_subastas', 'sp_bienes', 'sp_marcas'],
   fn: (subastas, bienes, marcas) => {
     const p = dash.params() || {};
-    return [['listado', ''], ['revision', 'revision'], ['archivada', 'archivada'], ['descartada', 'descartada']].map(([vista, v]) => ({ vista, n: SP.filasLista(subastas, bienes, marcas, p, v).length }));
+    return [['listado', ''], ['revision', 'revision'], ['descartada', 'descartada']].map(([vista, v]) => ({ vista, n: SP.filasLista(subastas, bienes, marcas, p, v).length }));
   }
 });
 
@@ -1112,7 +1106,7 @@ dash.calc('sp_municipios', {
 
 dash.calc('sp_puntos', {
   title: 'Inmuebles en el mapa',
-  description: 'Cada inmueble del listado, un punto por inmueble: en la pestaña Subastas, los que cumplen los filtros y no has descartado; en En revisión, Archivadas y Descartadas, solo los que tienen esa marca. marca es tu marca de ese inmueble. El punto sale de su propia ficha: la parcela de su referencia catastral (Catastro) o su dirección (CartoCiudad); si no se pudo situar, el mapa lo dibuja en el centro de su municipio como aproximado.',
+  description: 'Cada inmueble del listado, un punto por inmueble: en la pestaña Subastas, los que cumplen los filtros y no has descartado; en En revisión y Descartadas, solo los que tienen esa marca. marca es tu marca de ese inmueble. El punto sale de su propia ficha: la parcela de su referencia catastral (Catastro) o su dirección (CartoCiudad); si no se pudo situar, el mapa lo dibuja en el centro de su municipio como aproximado.',
   inputs: ['sp_lista', 'sp_bienes', 'sp_marcas'],
   fn: (lista, bienes, marcas) => {
     const p = dash.params() || {};
@@ -1807,7 +1801,7 @@ dash.calc('sp_det_campos', { title: 'Todos los datos de la subasta elegida', des
       });
       datos.sort(function (a, b) { return (b.aprox ? 1 : 0) - (a.aprox ? 1 : 0) || (a.rev ? 1 : 0) - (b.rev ? 1 : 0); });
       var colorDe = function (d) { return porTipo ? SP.colorTipo(d.r.subtipo) : colorGrupo(d.r.grupo); };
-      var MARCA_TXT = { revision: ' · en revisión', archivada: ' · archivado', descartada: ' · descartado' };
+      var MARCA_TXT = { revision: ' · en revisión', descartada: ' · descartado' };
       var sel = p.sp_sel;
       var host = el;
       var mostrar = function (e, d) {
@@ -1888,7 +1882,6 @@ dash.calc('sp_det_campos', { title: 'Todos los datos de la subasta elegida', des
         cel.appendChild(mc);
       };
       chipMarca(Number(r.n_revision) || 0, 'En revisión', 'en revisión', ' sv-chip-warn');
-      chipMarca(Number(r.n_archivados) || 0, 'Archivada', Number(r.n_archivados) === 1 ? 'archivado' : 'archivados', '');
       chipMarca(Number(r.n_descartados) || 0, 'Descartados', Number(r.n_descartados) === 1 ? 'descartado' : 'descartados', '');
       if (r.situacion && r.situacion !== 'Celebrándose') { var sc = document.createElement('span'); sc.className = 'sv-chip'; sc.textContent = r.situacion; cel.appendChild(sc); }
       var c2 = document.createElement('td'); c2.className = 'sv-nowrap'; c2.textContent = SP.fecha(r.fecha_conclusion, false);
@@ -1968,7 +1961,7 @@ dash.calc('sp_det_campos', { title: 'Todos los datos de la subasta elegida', des
       /* Tu marca en este lote: la de sus bienes (si el lote tiene varios y no todos la tienen, «1 de 2 en revisión») */
       var tdm = document.createElement('td'), bl = dash.data('sp_det_bienes'), mk = marcasGuardadas();
       var deLote = (bl.status === 'ok' && Array.isArray(bl.data) ? bl.data : []).filter(function (b) { return String(b.lote || '') === String(l.lote || ''); });
-      [['revision', 'En revisión', 'en revisión', ' sv-chip-warn'], ['archivada', 'Archivado', 'archivados', ''], ['descartada', 'Descartado', 'descartados', '']].forEach(function (x) {
+      [['revision', 'En revisión', 'en revisión', ' sv-chip-warn'], ['descartada', 'Descartado', 'descartados', '']].forEach(function (x) {
         var n = deLote.filter(function (b) { return estadoVisto(mk, b) === x[0]; }).length;
         if (!n) return;
         var ch = document.createElement('span'); ch.className = 'sv-chip' + x[3];
@@ -1985,7 +1978,7 @@ dash.calc('sp_det_campos', { title: 'Todos los datos de la subasta elegida', des
   var marcaPend = new Map(), marcaGuardando = new Set(), marcaError = new Set();
   function marcasGuardadas() { var d = dash.data('sp_marcas'); return SP.mapaMarcas(d.status === 'ok' ? d.data : []); }
   function estadoVisto(mk, b) { var k = SP.claveBien(b); return marcaPend.has(k) ? marcaPend.get(k) : SP.estadoBien(mk, b); }
-  function datosMarca(b, estado, fecha) { return { estado: estado === 'archivada' ? 'revision' : estado, fecha: fecha, sub: b.sub, lote: b.lote == null || b.lote === '' ? null : String(b.lote), bien: b.bien == null ? null : String(b.bien) }; }
+  function datosMarca(b, estado, fecha) { return { estado: estado, fecha: fecha, sub: b.sub, lote: b.lote == null || b.lote === '' ? null : String(b.lote), bien: b.bien == null ? null : String(b.bien) }; }
   async function guardarMarca(b, pedida, todos) {
     var k = SP.claveBien(b);
     if (marcaGuardando.has(k) || !/^SUB-[A-Za-z0-9-]+_[A-Za-z0-9-]+_[A-Za-z0-9-]+$/.test(k)) return;
@@ -2027,11 +2020,11 @@ dash.calc('sp_det_campos', { title: 'Todos los datos de la subasta elegida', des
     if (!caja) return;
     var mk = marcasGuardadas(), k = SP.claveBien(b);
     if (marcaPend.has(k) && !marcaGuardando.has(k) && SP.estadoBien(mk, b) === marcaPend.get(k)) marcaPend.delete(k);
-    var est = estadoVisto(mk, b), x = SP.marcaBien(mk, b), fin = SP.terminada(elegida());
+    var r = elegida(), fin = !!r && Number(r.activa) !== 1;   /* terminada: marcarla ya no haría nada */
+    var est = fin ? 'terminada' : estadoVisto(mk, b), x = SP.marcaBien(mk, b);
+    caja.querySelector('.sv-marca-btns').hidden = fin;
     caja.querySelectorAll('[data-sp-marcar]').forEach(function (bt) {
       var v = bt.getAttribute('data-sp-marcar');
-      /* Con la subasta terminada, «Archivado» ocupa el sitio de «En revisión» */
-      if (v === 'revision' || v === 'archivada') bt.hidden = (v === 'archivada') !== fin;
       bt.setAttribute('aria-pressed', String(v === est));
       bt.disabled = marcaGuardando.has(k);
       bt.addEventListener('click', function () { guardarMarca(b, v, todos); });

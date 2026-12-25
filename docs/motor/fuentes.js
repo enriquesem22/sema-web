@@ -52,7 +52,7 @@ window.SEMA_FUENTES = {
     calles_28: { tipo: 'archivo', archivo: 'geo-calles-28.json', opcional: true },
     calles_red_28: { tipo: 'archivo', archivo: 'geo-calles_red-28.json', opcional: true },
 
-    /* sp_marcas es un cálculo de pagina.html: estas marcas, con las «En revisión» ya terminadas como «archivada» */
+    /* sp_marcas es un cálculo de pagina.html: estas marcas, sin las «En revisión» de subastas ya terminadas */
     sp_marcas_guardadas: { tipo: 'store', path: 'data/users/me/sema/marcas' },
     sp_archivo: { tipo: 'store', path: 'data/users/me/sema/archivo' },
     sp_boe: { tipo: 'store', path: 'data/users/me/sema/boe' },
