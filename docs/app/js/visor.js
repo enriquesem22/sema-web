@@ -75,7 +75,7 @@
     const mal = (it, txt) => { soltar(); zs.hidden = true; S.pon(caja, h`<div class="visor-m"><p>${txt}</p>${(it.enlaces || []).map(q => h`<a class="b" href="${q[1]}" target="_blank" rel="noopener">${S.i('fuera')}${q[0]}</a>`)}</div>`); };
     const pintar = async () => {
       const it = items[n], mio = ++turno; decir(it.pie); S.$$('button', chips).forEach((b, k) => { b.setAttribute('aria-pressed', k === n); if (k === n) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
-      S.pon(S.$('.visor-a', v.el), h`${it.blob ? h`<button type="button" class="b-ico" data-baja aria-label="Descargar" title="Descargar">${S.i('descargar')}</button>` : ''}${(it.enlaces || []).map(q => h`<a class="b-ico" href="${q[1]}" target="_blank" rel="noopener" aria-label="${q[0]}" title="${q[0]}">${S.i('fuera')}</a>`)}`);
+      S.pon(S.$('.visor-a', v.el), h`${it.blob ? h`<button type="button" class="b-ico" data-baja aria-label="Descargar" title="Descargar">${S.i('descargar')}</button>` : ''}${(it.enlaces || []).map(q => h`<a class="visor-f" href="${q[1]}" target="_blank" rel="noopener" aria-label="${q[0]}" title="${q[0]}">${q[2]}${S.i('fuera')}</a>`)}`);
       if (it.tipo === 'sat' && vivo && vivo.sat && vivo.b === it.b) { vivo.ver(it.metros, it.parcelas); return; }
       soltar(); zs.hidden = false;
       if (it.tipo === 'sat') { S.pon(caja, ''); vivo = new S.Satelite(caja, it.b, { metros: it.metros, parcelas: it.parcelas, alFallar: async () => { vivo = null; if (mio !== turno) return; const u = await S.foto(it.b, it.parcelas ? 'plano' : 'aerea').catch(() => null); if (mio !== turno) return; decir('El mapa del IGN no responde ahora. Esta es la imagen guardada'); if (u) vivo = new Imagen(caja, u, { t: it.t, pin: true }); else mal(it, 'El mapa del IGN no responde ahora. Prueba dentro de un rato.'); } }); return; }
@@ -107,7 +107,7 @@
   S.pesoTxt = b => b == null ? '' : b >= 1e6 ? (b / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1000)) + ' KB';
   /* Un documento de la ficha como elemento del visor */
   const deDoc = d => {
-    const pdf = d.mime === 'application/pdf', img = /^image\/(png|jpe?g|webp|gif)$/.test(d.mime || ''), enlaces = [S.url(d.u) && ['Abrir en el BOE', d.u], S.url(d.d) && ['Abrir en Google Drive', d.d]].filter(Boolean), base = { t: S.nombreDoc(d), pie: [d.l ? 'Lote ' + d.l : '', S.pesoTxt(d.b)].filter(Boolean).join(', '), enlaces };
+    const pdf = d.mime === 'application/pdf', img = /^image\/(png|jpe?g|webp|gif)$/.test(d.mime || ''), enlaces = [S.url(d.u) && ['Abrir en el BOE', d.u, 'BOE'], S.url(d.d) && ['Abrir en Google Drive', d.d, 'Drive']].filter(Boolean), base = { t: S.nombreDoc(d), pie: [d.l ? 'Lote ' + d.l : '', S.pesoTxt(d.b)].filter(Boolean).join(', '), enlaces };
     return d.ruta && (pdf || img) ? Object.assign(base, { tipo: pdf ? 'pdf' : 'img', blob: () => S.bajar(d.ruta), url: () => S.urlDe(d.ruta), nombre: d.ruta.split('/').pop() }) : Object.assign(base, { tipo: 'nada', txt: 'Aún no hay copia de este documento en la web. Se guarda al descargar la subasta con tu sesión del BOE, desde En revisión.' });
   };
   S.visorDocs = (titulo, docs, i) => S.visor(titulo, docs.map(deDoc), i);

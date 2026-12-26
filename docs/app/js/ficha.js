@@ -27,6 +27,8 @@
     const v = S.ventana({ clase: 'v-ficha', sinMarco: true, etiqueta: 'Ficha de la subasta', ruta: 'ficha-' + sub, sinHistorial: o.sinHistorial, cuerpo: h`<div class="ficha"></div>`, alCerrar: () => { abierta = null; if (mapa) mapa.destruir(); if (situ) situ.destruir(); } });
     const raiz = S.$('.ficha', v.el), A = { v, ir: x => { s = S.sub.get(x); lote = null; capa = s.fo.length ? 'boe' : 'aerea'; pest = 'resumen'; f = null; pintar(); try { history.replaceState(history.state, '', '#ficha-' + x); } catch (e) { } } }; abierta = A;
     const varios = () => s.lotes.length > 1;
+    /* En pantallas bajas lo que se abre quedaría fuera de la vista: las pestañas suben arriba del todo */
+    const subirPestanas = () => { const d = S.$('.fi-der', raiz), c = getComputedStyle(d).overflowY === 'auto' ? d : S.$('.fi-todo', raiz), y = S.$('.pest', raiz).getBoundingClientRect().top - c.getBoundingClientRect().top; if (y > c.clientHeight * .4) c.scrollTo({ top: c.scrollTop + y, behavior: S.quieto() ? 'auto' : 'smooth' }); };
     const vecina = d => { const i = lista.indexOf(s.sub); return i < 0 ? null : lista[i + d] || null; };
 
     const pintar = () => {
@@ -50,7 +52,7 @@
         ${['resumen', 'docs', 'zona', 'ficha'].map(k => h`<div role="tabpanel" id="p-${k}" aria-labelledby="t-${k}" class="fi-p" ${pest === k ? '' : S.crudo('hidden')}>${k === 'zona' ? parecidas(b, lote, ref) : h`<p class="gris">Abriendo la ficha…</p>`}</div>`)}
       </div></div>
       <footer class="fi-pie">${!s.inm.length ? h`<p class="gris">Esta subasta no es de inmuebles.</p>` : h`${S.editor ? h`<button type="button" class="b des" data-e="des" aria-pressed="${e === 'des'}">${S.i(e === 'des' ? 'deshacer' : 'descartadas')}${e === 'des' ? 'Recuperar' : vs && conInm.length > 1 ? h`<span class="solo-pc">Descartar todo</span><span class="solo-movil">Descartar</span>` : 'Descartar'}</button><button type="button" class="b rev" data-e="rev" aria-pressed="${e === 'rev'}">${S.i('revision')}${e === 'rev' ? 'En revisión' : 'Revisar'}</button>` : S.estadoHtml(s) || h`<span class="gris">Sin clasificar</span>`}${prep ? h`<button type="button" class="b b-fuerte" data-puja>${S.i('mis')}${mia ? 'Ver mi puja' : 'Preparar puja'}</button>` : ''}`}</footer>`);
-      S.pestanas(raiz, k => { pest = k; if (k === 'zona') pintarMapa(b); });
+      S.pestanas(raiz, k => { pest = k; if (k === 'zona') pintarMapa(b); subirPestanas(); });
       S.cargarFotos(raiz); if (pest === 'zona') pintarMapa(b); completar(b);
       const cs = S.$('[data-situ]', raiz); if (cs) { situ = new S.Mapa(cs, { dosDedos: true, nombre: 'Dónde está', alVerTodo: () => situ.centrar(b.lat, b.lon, 45, 300) }); situ.puntos([{ id: b.id, lat: b.lat, lon: b.lon, ine: b.ine, cl: S.mia(s) ? 'rev' : 'sin', txt: S.tipo(b.t) }]); situ.centrar(b.lat, b.lon, 45); }
     };

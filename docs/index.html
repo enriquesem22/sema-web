@@ -2,57 +2,71 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
 <title>SeMá Deal Finder</title>
-<link rel="stylesheet" href="motor/tema.css?v=4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-title" content="Deal Finder">
+<link rel="icon" href="app/marca/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="app/marca/icono-180.png">
+<link rel="preload" href="app/fuentes/sema-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app/css/base.css?v=2">
+<link rel="stylesheet" href="app/css/paginas.css?v=2">
+<link rel="stylesheet" href="app/css/web.css?v=2">
+</head>
+<body>
+<noscript><p style="padding:24px">Esta web necesita JavaScript. Actívalo en el navegador y vuelve a cargarla.</p></noscript>
+
+<main class="puerta" id="entrada" hidden>
+  <form class="puerta-f">
+    <img src="app/marca/logo.png" width="200" height="108" alt="SEMA GROUP, Real Estate &amp; Investments">
+    <h1>SeMá Deal Finder</h1>
+    <p>Subastas de inmuebles de Madrid, Barcelona, Sevilla y Huelva</p>
+    <label class="campo"><span>Correo</span><input class="in" type="email" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="campo"><span>Contraseña</span><input class="in" type="password" name="clave" autocomplete="current-password" required></label>
+    <p class="pasa" data-mal role="alert" hidden></p>
+    <button type="submit" class="b b-fuerte">Entrar</button>
+  </form>
+  <div class="puerta-m" aria-hidden="true"><svg viewBox="0 0 239 258" focusable="false"><path fill="#22335A" d="M0 180 31 170V258H0zM169 77 239 95V258H218V110L164 97z"/><path fill="#A8854F" d="M57 114 151 0V258H130V60L78 122V258H57z"/></svg></div>
+</main>
+
+<div class="app" id="app" hidden>
+  <a class="salto" href="#pagina" onclick="document.getElementById('pagina').focus();return false">Ir al contenido</a>
+  <aside class="lateral">
+    <a class="logo" href="#hoy" data-ir="hoy" aria-label="SEMA GROUP, ir a Hoy"><img src="app/marca/logo.png" width="150" height="81" alt=""></a>
+    <nav aria-label="Secciones"></nav>
+    <div class="lateral-pie"><button type="button" class="cuenta" data-cuenta aria-haspopup="menu" title="Tu cuenta, el equipo y los datos"></button></div>
+  </aside>
+  <header class="barra"><svg class="isotipo" viewBox="0 0 239 258" aria-hidden="true"><path fill="currentColor" d="M0 180 31 170V258H0zM57 114 151 0V258H130V60L78 122V258H57zM169 77 239 95V221H218V110L164 97z"/></svg><b></b><button type="button" class="b-ico" data-buscar aria-label="Buscar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button></header>
+  <main id="pagina" tabindex="-1"><div class="cargando" role="status"><svg class="isotipo" viewBox="0 0 239 258" aria-hidden="true"><path fill="currentColor" d="M0 180 31 170V258H0zM57 114 151 0V258H130V60L78 122V258H57zM169 77 239 95V221H218V110L164 97z"/></svg><span class="oculto">Abriendo las subastas</span></div></main>
+  <nav class="abajo" aria-label="Secciones"></nav>
+</div>
+
+<!-- Conexión: la misma que usa la versión anterior (anterior.html) -->
 <script src="config.js?v=3"></script>
 <script src="vendor/d3.v7.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="motor/fuentes.js?v=5"></script>
 <script src="motor/almacen.js?v=8"></script>
-<script src="motor/equipo.js?v=1"></script>
-<script src="motor/dash.js?v=6"></script>
-<script src="motor/boe-web.js?v=3"></script>
-</head>
-<body>
-<div class="web-login" id="login" hidden>
-  <form id="login-form">
-    <h1>SeMá Deal Finder</h1>
-    <label>Email<input type="email" name="email" autocomplete="username" required></label>
-    <label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
-    <button type="submit">Entrar</button>
-    <p class="err" id="login-err" hidden></p>
-  </form>
-</div>
-<div id="web" hidden>
-  <div class="web-barra"><span id="web-quien"></span><button type="button" id="salir">Salir</button></div>
-  <div id="dash-root"><p class="web-cargando">Cargando el panel…</p></div>
-</div>
-<script>
-(function () {
-  var A = window.SEMA_ALMACEN, login = document.getElementById('login'), web = document.getElementById('web');
-  var montado = false;
-  async function mostrar(s) {
-    window.SEMA_SESION = s;
-    if (!s) { web.hidden = true; login.hidden = false; return; }
-    login.hidden = true; web.hidden = false;
-    document.body.classList.toggle('solo-lectura', !s.editor);
-    document.getElementById('web-quien').textContent = s.email + (s.editor ? ' · puedes marcar' : ' · solo consulta');
-    document.getElementById('salir').hidden = A.modo === 'local';
-    if (!montado) { montado = true; await window.SEMA_MOTOR.montar(document.getElementById('dash-root')); }
-  }
-  document.getElementById('login-form').addEventListener('submit', async function (e) {
-    e.preventDefault();
-    var f = e.target, err = document.getElementById('login-err'), b = f.querySelector('button');
-    b.disabled = true; err.hidden = true;
-    try { await mostrar(await A.entrar(f.email.value.trim(), f.clave.value)); }
-    catch (x) { err.textContent = /invalid/i.test(x.message) ? 'Email o contraseña incorrectos.' : 'No se ha podido entrar: ' + x.message; err.hidden = false; }
-    b.disabled = false;
-  });
-  document.getElementById('salir').addEventListener('click', async function () { await A.salir(); location.reload(); });
-  A.sesion().then(mostrar, function () { mostrar(null); });
-})();
-</script>
+<script src="motor/equipo.js?v=2"></script>
+<script src="satelite-directo.js"></script>
+<!-- La página. Al cambiar un archivo hay que subir el número de su ?v=, porque GitHub Pages los guarda unos minutos -->
+<script src="app/js/nucleo.js?v=2"></script>
+<script src="app/js/direcciones.js?v=2"></script>
+<script src="app/js/historia.js?v=2"></script>
+<script src="app/js/datos.js?v=2"></script>
+<script src="app/js/ventanas.js?v=2"></script>
+<script src="app/js/mapa.js?v=2"></script>
+<script src="app/js/piezas.js?v=2"></script>
+<script src="app/js/visor.js?v=2"></script>
+<script src="app/js/ficha.js?v=2"></script>
+<script src="app/js/hoy.js?v=2"></script>
+<script src="app/js/subastas.js?v=2"></script>
+<script src="app/js/boe.js?v=2"></script>
+<script src="app/js/revision.js?v=2"></script>
+<script src="app/js/mis.js?v=2"></script>
+<script src="app/js/calendario.js?v=2"></script>
+<script src="app/js/historico.js?v=2"></script>
+<script src="app/js/app.js?v=2"></script>
 </body>
 </html>
