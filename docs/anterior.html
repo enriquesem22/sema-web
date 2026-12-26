@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>SeMá Deal Finder, versión anterior</title>
+<link rel="stylesheet" href="motor/tema.css?v=4">
+<script src="config.js?v=3"></script>
+<script src="vendor/d3.v7.min.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="motor/fuentes.js?v=5"></script>
+<script src="motor/almacen.js?v=8"></script>
+<script src="motor/equipo.js?v=1"></script>
+<script src="motor/dash.js?v=6"></script>
+<script src="motor/boe-web.js?v=3"></script>
+</head>
+<body>
+<div class="web-login" id="login" hidden>
+  <form id="login-form">
+    <h1>SeMá Deal Finder</h1>
+    <label>Email<input type="email" name="email" autocomplete="username" required></label>
+    <label>Contraseña<input type="password" name="clave" autocomplete="current-password" required></label>
+    <button type="submit">Entrar</button>
+    <p class="err" id="login-err" hidden></p>
+  </form>
+</div>
+<div id="web" hidden>
+  <div class="web-barra"><span id="web-quien"></span><a href="./" style="color:inherit;font-weight:600">Ir a la versión nueva</a><button type="button" id="salir">Salir</button></div>
+  <div id="dash-root"><p class="web-cargando">Cargando el panel…</p></div>
+</div>
+<script>
+(function () {
+  var A = window.SEMA_ALMACEN, login = document.getElementById('login'), web = document.getElementById('web');
+  var montado = false;
+  async function mostrar(s) {
+    window.SEMA_SESION = s;
+    if (!s) { web.hidden = true; login.hidden = false; return; }
+    login.hidden = true; web.hidden = false;
+    document.body.classList.toggle('solo-lectura', !s.editor);
+    document.getElementById('web-quien').textContent = s.email + (s.editor ? ' · puedes marcar' : ' · solo consulta');
+    document.getElementById('salir').hidden = A.modo === 'local';
+    if (!montado) { montado = true; await window.SEMA_MOTOR.montar(document.getElementById('dash-root')); }
+  }
+  document.getElementById('login-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var f = e.target, err = document.getElementById('login-err'), b = f.querySelector('button');
+    b.disabled = true; err.hidden = true;
+    try { await mostrar(await A.entrar(f.email.value.trim(), f.clave.value)); }
+    catch (x) { err.textContent = /invalid/i.test(x.message) ? 'Email o contraseña incorrectos.' : 'No se ha podido entrar: ' + x.message; err.hidden = false; }
+    b.disabled = false;
+  });
+  document.getElementById('salir').addEventListener('click', async function () { await A.salir(); location.reload(); });
+  A.sesion().then(mostrar, function () { mostrar(null); });
+})();
+</script>
+</body>
+</html>

@@ -7,25 +7,58 @@ El panel «SeMá Deal Finder» como web independiente de Claude, para que lo vea
   aunque se conozca la dirección de la web.
 - Las **marcas** «En revisión» y «Descartado», y las subastas archivadas del Histórico, las ven todos los usuarios.
   Solo los usuarios de la tabla `editores` pueden ponerlas o quitarlas. Lo impide el propio Supabase, no solo la página.
-- Lo que no está en la web: la descarga con la sesión del BOE y el envío de la lista de revisión a Google Drive, que
-  dependen del PC y de los conectores de Claude.
+- La descarga con la sesión del BOE se hace en el PC del titular; la web la lanza, sigue cómo va y enseña lo que baja.
 
 ## Cómo está hecha
 
-- `docs/pagina.html` y `docs/*.js|*.css` son la página del artefacto tal cual.
-- `docs/motor/dash.js` hace lo que hacía el tipo «Dashboard» de Claude (`dash.data`, `dash.draw`, `dash.calc`, filtros…).
-- `docs/satelite-directo.js` carga la vista satélite de cada inmueble en directo del Instituto Geográfico Nacional. Si no
-  responde, la ficha enseña las imágenes guardadas en el almacenamiento. El botón «Catastro» dibuja encima las
-  parcelas (WMS del Catastro) y resalta en azul la del inmueble.
-- `docs/motor/fuentes.js` dice de dónde sale cada tabla y `docs/motor/almacen.js` lee de Supabase (o de `docs/datos-local/`
-  en modo local).
+Desde el 26-12-2026 hay dos páginas con los mismos datos y las mismas cuentas:
+
+- `docs/index.html` y `docs/app/`: la web, con el rediseño de diciembre de 2026.
+- `docs/anterior.html`: la de antes, copia del panel de Claude. Sigue funcionando y se abre desde el menú de la cuenta.
+  Sus archivos son `docs/pagina.html`, los `docs/*.js|*.css` y `docs/motor/`.
+
+**Para volver a la de antes**: copiar `docs/anterior.html` encima de `docs/index.html` y subirlo. Las marcas, las pujas y los
+comentarios se guardan igual en las dos, así que no se pierde nada.
+
+### La web nueva (`docs/app/`)
+
+Sin compilar y sin dependencias que instalar: HTML, CSS y JavaScript tal cual, con D3 y supabase-js en `docs/vendor/`.
+Al cambiar un archivo hay que subir el número de su `?v=` en `docs/index.html`, porque GitHub Pages los guarda unos minutos.
+
+| Archivo de `app/js/` | Qué hace |
+| --- | --- |
+| `nucleo.js` | Textos, números, fechas en hora de Madrid, iconos y memoria del navegador (solo comodidades) |
+| `direcciones.js` | Direcciones y municipios del portal, escritos de forma legible |
+| `historia.js` | Subastas terminadas, lote a lote. Una que sigue en el portal no cuenta hasta leer cómo acabó |
+| `datos.js` | Todo lo que se lee y se guarda en Supabase, y los avisos entre dispositivos |
+| `ventanas.js` | Ventanas emergentes, avisos con «Deshacer», menús y direcciones (`#pagina`) |
+| `mapa.js`, `visor.js` | Mapa propio (D3) y visor de fotos, satélite del IGN y PDF |
+| `piezas.js`, `ficha.js` | Tarjetas, filas, clasificar y la ficha de cada subasta |
+| `hoy.js`, `subastas.js`, `revision.js`, `mis.js`, `calendario.js`, `historico.js` | Una por página (`revision.js` lleva también Descartadas) |
+| `boe.js` | Ventana «Descargar del BOE» |
+| `app.js` | Entrada con contraseña, menú, buscador, cuenta y arranque |
+
+- Estilos en `app/css/`: `base.css` (colores y piezas), `paginas.css` y `web.css` (entrada, visor y lo propio de la web).
+- Colores de SEMA GROUP: azul `#14213D` y dorado `#A8854F` (claro, `#D3B684`). El dorado marca siempre lo que se sigue.
+- Letra: Raleway (licencia OFL, en `app/fuentes/`), con las cifras a la misma altura; por eso lleva otro nombre, «Sema Sans».
+- Las fotos aéreas son las guardadas en el almacenamiento; donde no hay, se piden en directo al IGN y al Catastro. El
+  anuncio oficial se lee en directo del BOE al abrirlo.
+- Enlaces directos: `#ficha-SUB-…` abre una subasta y `#mis-SUB-…--0`, una puja. Los de la web anterior
+  (`#sp_vista=…&sp_sel=…`) siguen valiendo.
+
+### Lo que comparten
+
+- `docs/motor/almacen.js` (sesión, marcas y archivos) y `docs/motor/equipo.js` (pujas, comentarios y archivos del equipo) leen
+  y guardan en Supabase, o en `docs/datos-local/` y el navegador en modo local.
+- `docs/satelite-directo.js`: vista satélite en directo del Instituto Geográfico Nacional, con las parcelas del Catastro.
 - `tools/preparar_datos.py` junta en una carpeta lo que lee la web; `tools/subir_supabase.py` lo sube.
 - `geo/`: contornos de municipios (IGN, vía es-atlas 0.6.0, con `tools/geo_limites.py`), barrios (OpenStreetMap),
   comunidades autónomas y calles de Sevilla, Madrid, Barcelona y Huelva (OpenStreetMap). Las calles se generan con
   `tools/calles_osm.py` a partir de los extractos de Geofabrik; si falta el archivo de una provincia, su mapa sale sin
   calles y sin avisar.
 
-Si cambia la página del artefacto, hay que copiar aquí sus archivos (`pagina.html` es su `index.html`).
+En la web anterior, `docs/motor/dash.js` hace lo que hacía el tipo «Dashboard» de Claude (`dash.data`, `dash.draw`…) y
+`docs/motor/fuentes.js` dice de dónde sale cada tabla.
 
 ## Probarla en el ordenador
 
@@ -51,10 +84,11 @@ python -m http.server 8765 --directory docs
 8. Actualización diaria: añadir `integracion/paso7-portal.yml` al flujo «Portal de Subastas» del repositorio
    `sema-subastas-boe` y crear allí los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_KEY`.
 
-## Mis subastas
+## Mis pujas
 
-Pestaña para las subastas a las que se va a pujar (`docs/mis-subastas.js|css`, datos en `docs/motor/equipo.js`). Cada una es
-un lote y tiene estado, proforma, tablas libres, comentarios y archivos; debajo sale la ficha completa del panel.
+Subastas a las que se va a pujar (`docs/app/js/mis.js`; en la web anterior, pestaña «Mis subastas», `docs/mis-subastas.js|css`).
+Cada una es un lote y tiene estado, números, tablas libres, comentarios y archivos. Una nueva no se guarda hasta que se
+escribe algo en ella o se pulsa «Guardar en Mis pujas».
 
 - Los datos están en las tablas `mis_subastas`, `ms_comentarios`, `ms_archivos` y `perfiles` y en el almacenamiento privado
   `mis-subastas` (`supabase/migrations/20261222090000_mis_subastas.sql`; en un proyecto nuevo se ejecuta después de
@@ -68,8 +102,6 @@ un lote y tiene estado, proforma, tablas libres, comentarios y archivos; debajo 
   importe; solo se usa si no hay descarga, o si es más reciente y la descarga no tenía importe. No es en tiempo real.
 - Panel de arriba: subastas a punto de pujar o pujando; dejan de contar 24 h después del cierre (la prórroga máxima).
 - Una subasta no se borra desde la web: se archiva, con todo lo que tiene.
-- Al copiar de nuevo `pagina.html` del artefacto hay que volver a poner la hoja `mis-subastas.css`, el script
-  `mis-subastas.js` (el último) y la línea «Web propia» de `SP.pintarMiSubasta`.
 
 ## Descargas con la sesión del BOE
 
@@ -83,16 +115,14 @@ el visor de la página la lee con la sesión de quien ha entrado. Las ven todos 
   (`--probar` dice qué subiría; `--local docs/datos-local` copia los archivos para probar en modo local).
 - El flujo «SeMá BOE» de `sema-subastas-boe` (runner del PC) también lo ejecuta al terminar cada descarga, la diaria de
   las 09:17 y las lanzadas a mano.
-- Botón «Descargar con mi sesión del BOE» de la web (`docs/motor/boe-web.js`): llama a la función de Supabase
+- Botón «Descargar del BOE» de En revisión (`docs/app/js/boe.js`; en la anterior, `docs/motor/boe-web.js`): llama a la función de Supabase
   `supabase/functions/lanzar-descarga`, que comprueba que quien pulsa es editor y lanza ese flujo con las subastas
   «En revisión» de la web. La web sigue su progreso. Necesita el PC encendido con la sesión de Windows abierta (el runner
   arranca al iniciarla) y, si la sesión del BOE ha caducado, identificarse en Edge en el PC.
   Puesta en marcha: crear en GitHub un token «fine-grained» solo para `sema-subastas-boe` con permiso «Actions: Read and
   write»; guardarlo en Supabase como secreto `GITHUB_TOKEN_SEMA` («Edge Functions → Secrets»); y desplegar la función
   con «Verify JWT» desactivado (la sesión la comprueba la propia función).
-- Las vistas previas de los PDF las dibuja PDF.js 5.6.205 (Mozilla, Apache-2.0), en `docs/vendor/pdfjs/`. En la página
-  del artefacto eran archivos `/_blob/…` del panel de Claude, que no existen en GitHub Pages: al copiar de nuevo la página
-  del artefacto hay que volver a aplicar los cambios marcados «Web propia» y «PDF.js 5.6.205» de `pagina.html`.
+- Los PDF los dibuja PDF.js 5.6.205 (Mozilla, Apache-2.0), en `docs/vendor/pdfjs/`.
 
 La tabla de cierres (`sp_cierres`) sale de la app de cierres del PC, no del flujo de GitHub: la web conserva la última
 que se subió. Para actualizarla, volver a preparar y subir los datos desde el PC (pasos de «Probarla» y 6).
@@ -101,8 +131,7 @@ Las tablas nuevas (`subastas`, `lotes`, `bienes`, `lecturas`, `cierres`, `archiv
 flujo de `sema-subastas-boe` con `tools/cargar_tablas.py`; antes, `tools/leer_cierres.py` vuelve a leer en el Portal, sin
 sesión, cómo acabaron las subastas que ya han cerrado. El Histórico toma de ellas el resultado y el precio de los lotes del
 panel (`sp_resultados`, de `vista_historico`); las subastas que nunca estuvieron en el panel siguen saliendo de `sp_cierres`.
-Prueba: `node supabase/pruebas/prueba_historico.js`. Al copiar de nuevo la página del artefacto hay que volver a aplicar
-los cambios de `sp_resultados` en `historico.js`, `historico-mapa.js` y `pagina.html`.
+Prueba: `node supabase/pruebas/prueba_historico.js`.
 
 La descarga diaria de las 09:17 no lee las marcas de la web, sino la última lista guardada en Google Drive desde el panel de
 Claude. El botón de la web sí usa las marcas de la web.
