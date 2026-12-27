@@ -33,12 +33,20 @@ Al cambiar un archivo hay que subir el número de su `?v=` en `docs/index.html`,
 | `historia.js` | Subastas terminadas, lote a lote. Una que sigue en el portal no cuenta hasta leer cómo acabó |
 | `datos.js` | Todo lo que se lee y se guarda en Supabase, y los avisos entre dispositivos |
 | `ventanas.js` | Ventanas emergentes, avisos con «Deshacer», menús y direcciones (`#pagina`) |
-| `mapa.js`, `visor.js` | Mapa propio (D3) y visor de fotos, satélite del IGN y PDF |
+| `mapa.js`, `visor.js` | Mapa propio (D3), también el que acompaña a las listas, y visor de fotos, satélite del IGN y PDF |
 | `piezas.js`, `ficha.js` | Tarjetas, filas, clasificar y la ficha de cada subasta |
 | `plan.js`, `pizarra.js` | La Pizarra: sus datos y cuentas, y la página |
 | `hoy.js`, `subastas.js`, `revision.js`, `mis.js`, `calendario.js`, `historico.js` | Una por página (`revision.js` lleva también Descartadas) |
 | `boe.js` | Ventana «Descargar del BOE» |
 | `app.js` | Entrada con contraseña, menú, buscador, cuenta y arranque |
+
+Qué sale en cada lista (`S.listas`, en `datos.js`; prueba: `node supabase/pruebas/prueba_listas.js`):
+
+- **Subastas**: solo las que quedan por clasificar. Ni en revisión (basta con un lote), ni con puja en Mis pujas, ni descartadas, ni
+  cerradas. Es la misma cuenta que el número del menú, la de Hoy y la de «Clasificar una a una».
+- **Sin cerrar** (`S.viva`): en plazo o en «Próxima apertura», que son las ya anunciadas a las que el portal aún no ha puesto fechas.
+- Subastas, En revisión y Mis pujas tienen el botón **Mapa**: al lado de la lista desde 1.100 px de ancho (cada página recuerda si se
+  quitó) y en una ventana en pantallas más estrechas. En revisión y Mis pujas llevan al mapa solo lo que no ha cerrado.
 
 - Estilos en `app/css/`: `base.css` (colores y piezas), `paginas.css` y `web.css` (entrada, visor y lo propio de la web).
 - Colores de SEMA GROUP: azul `#14213D` y dorado `#A8854F` (claro, `#D3B684`). El dorado marca siempre lo que se sigue.
@@ -57,7 +65,8 @@ Al cambiar un archivo hay que subir el número de su `?v=` en `docs/index.html`,
 - `geo/`: contornos de municipios (IGN, vía es-atlas 0.6.0, con `tools/geo_limites.py`), barrios (OpenStreetMap),
   comunidades autónomas y calles de Sevilla, Madrid, Barcelona y Huelva (OpenStreetMap). Las calles se generan con
   `tools/calles_osm.py` a partir de los extractos de Geofabrik; si falta el archivo de una provincia, su mapa sale sin
-  calles y sin avisar.
+  calles y sin avisar. Son dos archivos por provincia que se suman: `calles_red-*` (autovía a terciaria) y `calles-*` (el resto,
+  solo de cerca).
 
 En la web anterior, `docs/motor/dash.js` hace lo que hacía el tipo «Dashboard» de Claude (`dash.data`, `dash.draw`…) y
 `docs/motor/fuentes.js` dice de dónde sale cada tabla.

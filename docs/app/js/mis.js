@@ -36,23 +36,44 @@
   /* ---------- lista ---------- */
   const ESTADOS = [['a_punto', 'A punto de pujar'], ['pujando', 'Pujando'], ['ganada', 'Ganada'], ['perdida', 'No adjudicada'], ['archivada', 'Archivada']];
   const nomEstado = e => (ESTADOS.find(x => x[0] === e) || ESTADOS[0])[1];
-  /* Deja de estar en juego 24 h después del cierre, que es lo máximo que puede prorrogarse una subasta */
-  const enJuego = m => (m.estado === 'a_punto' || m.estado === 'pujando') && S.ahora() - S.lote.get(m.id).s.fcT <= 864e5;
-  let el = null, id = null, verArch = false;
+  /* Deja de estar en juego 24 h después del cierre, que es lo máximo que puede prorrogarse una subasta. Una que aún no se ha abierto, también lo está */
+  const enJuego = m => { const s = S.lote.get(m.id).s; return (m.estado === 'a_punto' || m.estado === 'pujando') && (S.viva(s) || S.ahora() - s.fcT <= 864e5); };
+  let el = null, id = null, verArch = false, mapa = null, vivas = [];
+  const ruta = x => 'mis-' + x.replace(/_/g, '--');
   const resumen = m => { const l = S.lote.get(m.id), k = S.cuentas(m), p = S.puja(l); return { l, s: l.s, k, p, sit: S.situacion(k, p), prev: k.base.compra }; };
   const tarjeta = m => {
     const { l, s, k, p, sit, prev } = resumen(m), c = S.cierre(s), nc = m.nc, r = !S.enPlazo(s) && S.resultado(l), bs = l.b.filter(b => !b.c);
-    return h`<li class="mi"><a class="mi-a" href="#mis-${m.id.replace(/_/g, '--')}" data-ir="mis-${m.id.replace(/_/g, '--')}" aria-label="Abrir ${S.titulo(s, bs)}">${S.fotoHtml(bs.find(b => b.f), { oro: true, alt: '' })}<div class="mi-t"><h2>${S.titulo(s, bs)}</h2><p class="gris">${S.direccion(s, bs)}</p><p class="mi-c${c.urge ? ' urge' : ''}"><b>${c.t}</b>${c.fin ? '' : h`<span>${S.mayus(c.q)}</span>`}</p><p class="mi-e">${nomEstado(m.estado)}</p></div>
+    return h`<li class="mi" data-mi="${m.id}"><a class="mi-a" href="#${ruta(m.id)}" data-ir="${ruta(m.id)}" aria-label="Abrir ${S.titulo(s, bs)}">${S.fotoHtml(bs.find(b => b.f), { oro: true, alt: '' })}<div class="mi-t"><h2>${S.titulo(s, bs)}</h2><p class="gris">${S.direccion(s, bs)}</p><p class="mi-c${c.urge ? ' urge' : ''}"><b>${c.t}</b>${c.fin ? '' : h`<span>${S.mayus(c.q)}</span>`}</p><p class="mi-e">${nomEstado(m.estado)}</p></div>
       <div class="mi-n">${S.barras([{ t: 'Última puja', v: r && r.p || p.imp, sin: S.textoPuja(p) }, { t: 'Puja prevista', v: prev, c: 'r', sin: 'Por decidir' }, { t: 'Tu máxima', v: k.maxima, c: 'm', sin: 'Faltan datos' }])}<p class="${sit && sit.mal ? 'pasa' : 'gris'}">${sit ? sit.txt : p.t ? 'Pujas leídas el ' + S.fechaHora(p.t) : ''}</p></div>
       <div class="mi-p"><span>${S.i('comentario')}${S.varios(nc, 'comentario', 'comentarios')}</span>${m.na ? h`<span>${S.i('documento')}${S.varios(m.na, 'archivo', 'archivos')}</span>` : ''}<span class="b">Abrir</span></div></a></li>`;
   };
-  const pintarLista = () => {
-    const ms = S.misPujas(), a = ms.filter(enJuego), ar = ms.filter(m => m.estado === 'archivada'), z = ms.filter(m => !a.includes(m) && !ar.includes(m));
+  /* El mapa lleva las que están en juego; tocar una abre su puja */
+  const inmDe = x => S.lote.get(x).b.filter(b => !b.c), puntos = () => vivas.map(m => S.punto(m.id, S.lote.get(m.id).s, inmDe(m.id))).filter(Boolean);
+  const filaMapa = x => { const { s, k, p } = resumen(S.miPuja(x)); return S.fila(s, { ir: ruta(x), bs: inmDe(x), botones: false, dcha: h`<b class="cif">${S.textoPuja(p)}</b><span>${p.imp != null ? 'última puja. ' : ''}${k.maxima != null ? 'Tu máxima: ' + S.eur(k.maxima) : 'Aún sin puja máxima'}</span>` }); };
+  const abrirPunto = ps => ps.length > 1 ? S.ventana({ titulo: ps.length + ' pujas en este punto', cuerpo: h`<ul class="filas">${ps.map(p => filaMapa(p.id))}</ul>` }) : S.ir(ruta(ps[0].id));
+  const enVentana = () => { const ps = puntos(); S.ventanaMapa({ titulo: S.enMapa(ps.length, vivas.length, 'puja', 'pujas'), puntos: ps, fila: filaMapa }); };
+  const pintarLista = () => {   // el armazón, una vez; lo que cambia, en lista(), para no perder el sitio en el mapa
+    const caja = el, conMapa = S.mapaPuesto('conMapaMis');
+    S.pon(el, h`<header class="cab"><div class="cab-t"><h1>Mis pujas</h1><p data-n></p></div><div class="cab-b">${S.botonMapa(conMapa)}${S.editor ? h`<button type="button" class="b" data-anadir>${S.i('acercar')}Añadir otra</button>` : ''}</div></header><div data-kp></div><div class="ex"><div data-res></div>${conMapa ? S.huecoMapa() : ''}</div><div data-resto></div>`);
+    if (conMapa) mapa = S.mapaJunto(el, 'mi', { nombre: 'Mapa de tus pujas', alTocar: ps => ps && abrirPunto(ps) });
+    lista(); if (mapa) mapa.listo.then(() => mapa && mapa.verTodo());
+    el.onclick = e => {
+      if (e.target.closest('[data-arch]')) { verArch = !verArch; return lista(); }
+      if (e.target.closest('[data-vermapa]')) { if (!S.mapaCabe()) return enVentana(); S.memoria.poner('conMapaMis', !conMapa); quitarMapa(); pintarLista(); S.$('[data-vermapa]', caja).focus({ preventScroll: true }); return; }
+      if (e.target.closest('[data-anadir]')) anadir();
+    };
+  };
+  const quitarMapa = () => { if (mapa) { mapa.destruir(); mapa = null; } if (el) el.onpointerover = null; };
+  const lista = () => {
+    const ms = S.misPujas(), a = vivas = ms.filter(enJuego), ar = ms.filter(m => m.estado === 'archivada'), z = ms.filter(m => !a.includes(m) && !ar.includes(m));
     const rs = a.map(resumen), suma = f => { const v = rs.map(f).filter(x => x != null); return { n: v.length, t: v.reduce((x, y) => x + y, 0) }; }, dep = suma(r => r.l.d), pre = suma(r => r.prev), prox = rs.find(r => S.enPlazo(r.s)), con = rs.filter(r => r.p.imp != null).length, mal = rs.filter(r => r.sit && r.sit.mal).length, puj = a.filter(m => m.estado === 'pujando').length, falta = n => n < rs.length ? 'con dato en ' + n + ' de ' + rs.length : 'de ' + S.varios(rs.length, 'subasta', 'subastas');
     const kpis = a.length ? h`<dl class="kp"><div><dt>Próximo cierre</dt><dd>${prox ? S.mayus(S.falta(prox.s.fc)) : 'Ninguno'}</dd><dd>${prox ? S.titulo(prox.s, prox.l.b.filter(b => !b.c)) : ''}</dd></div><div><dt>Tus pujas previstas</dt><dd class="cif">${pre.n ? S.eur(pre.t) : 'Sin decidir'}</dd><dd>${falta(pre.n)}</dd></div><div><dt>Depósitos que hacen falta</dt><dd class="cif">${dep.n ? S.eur(dep.t) : 'Sin dato'}</dd><dd>${falta(dep.n)}</dd></div><div><dt>Con pujas de otros</dt><dd class="cif">${con} de ${rs.length}</dd><dd class="${mal ? 'pasa' : ''}">${mal ? S.varios(mal, 'supera tu máxima', 'superan tu máxima') : con ? 'ninguna supera tu máxima' : ''}</dd></div></dl>` : '';
-    S.pon(el, h`<header class="cab"><div class="cab-t"><h1>Mis pujas</h1><p>${a.length ? S.varios(a.length, 'subasta en juego', 'subastas en juego') + (puj ? ', ' + puj + ' ya pujando' : '') : 'Las que piensas pujar, con sus números y tus notas'}</p></div><div class="cab-b">${S.editor ? h`<button type="button" class="b" data-anadir>${S.i('acercar')}Añadir otra</button>` : ''}</div></header>${ms.length ? h`${kpis}<ul class="mis">${a.map(tarjeta)}</ul>${z.length ? h`<section class="sec"><div class="sec-c"><h2>Terminadas</h2></div><ul class="mis">${z.map(tarjeta)}</ul></section>` : ''}${ar.length ? h`<section class="sec"><div class="sec-c"><h2>Archivadas</h2><button type="button" class="b-texto" data-arch>${verArch ? 'Ocultarlas' : 'Ver ' + ar.length}</button></div>${verArch ? h`<ul class="mis">${ar.map(tarjeta)}</ul>` : ''}</section>` : ''}` : h`<div class="vacio"><h3>Aún no has preparado ninguna puja</h3><p>Abre una subasta y pulsa «Preparar puja» para hacer sus números.</p><button type="button" class="b b-fuerte" data-ir="revision">Ir a En revisión</button></div>`}`);
-    el.onclick = e => { if (e.target.closest('[data-arch]')) { verArch = !verArch; pintarLista(); S.cargarFotos(el); return; } if (!e.target.closest('[data-anadir]')) return; const xs = [].concat(...S.listas.revision().filter(S.enPlazo).sort(S.porCierre).map(s => s.lotes.filter(l => l.b.some(b => !b.c && S.marca(b) === 'rev') && !S.miPuja(l.id)))); const v = S.ventana({ clase: 'v-ancha', titulo: 'Preparar otra puja', cuerpo: xs.length ? h`<p class="gris">De lo que tienes en revisión y aún está en plazo.</p><ul class="filas">${xs.map(l => S.fila(l.s, { titulo: (l.s.lotes.length > 1 ? 'Lote ' + l.l + ': ' + S.minus(S.tituloLote(l)) : S.tituloLote(l)), dcha: h`<b class="cif">${S.eur(l.v)}</b><span>${S.pujaCorta(S.puja(l))}</span>`, botones: h`<button type="button" class="b" data-prep="${l.id}">Preparar</button>` }))}</ul>` : h`<p>No tienes nada más en revisión que siga en plazo.</p>` }); v.el.addEventListener('click', q => { const b = q.target.closest('[data-prep]'); if (b) S.ir('mis-' + b.dataset.prep.replace(/_/g, '--')); }); };
+    S.$('[data-n]', el).textContent = a.length ? S.varios(a.length, 'subasta en juego', 'subastas en juego') + (puj ? ', ' + puj + ' ya pujando' : '') : 'Las que piensas pujar, con sus números y tus notas';
+    S.pon(S.$('[data-kp]', el), kpis); S.pon(S.$('[data-res]', el), a.length ? h`<ul class="mis">${a.map(tarjeta)}</ul>` : '');
+    S.pon(S.$('[data-resto]', el), ms.length ? h`${z.length ? h`<section class="sec"><div class="sec-c"><h2>Terminadas</h2></div><ul class="mis">${z.map(tarjeta)}</ul></section>` : ''}${ar.length ? h`<section class="sec"><div class="sec-c"><h2>Archivadas</h2><button type="button" class="b-texto" data-arch>${verArch ? 'Ocultarlas' : 'Ver ' + ar.length}</button></div>${verArch ? h`<ul class="mis">${ar.map(tarjeta)}</ul>` : ''}</section>` : ''}` : h`<div class="vacio"><h3>Aún no has preparado ninguna puja</h3><p>Abre una subasta y pulsa «Preparar puja» para hacer sus números.</p><button type="button" class="b b-fuerte" data-ir="revision">Ir a En revisión</button></div>`);
+    S.$('[data-vermapa]', el).hidden = !a.length; S.$('.ex', el).classList.toggle('con-mapa', !!mapa && a.length > 0); if (mapa) S.ponerPuntos(el, mapa, puntos(), a.length); S.cargarFotos(el);
   };
+  const anadir = () => { const xs = [].concat(...S.listas.revision().filter(S.viva).sort(S.porCierre).map(s => s.lotes.filter(l => l.b.some(b => !b.c && S.marca(b) === 'rev') && !S.miPuja(l.id)))); const v = S.ventana({ clase: 'v-ancha', titulo: 'Preparar otra puja', cuerpo: xs.length ? h`<p class="gris">De lo que tienes en revisión y aún no ha cerrado.</p><ul class="filas">${xs.map(l => S.fila(l.s, { titulo: (l.s.lotes.length > 1 ? 'Lote ' + l.l + ': ' + S.minus(S.tituloLote(l)) : S.tituloLote(l)), dcha: h`<b class="cif">${S.eur(l.v)}</b><span>${S.pujaCorta(S.puja(l))}</span>`, botones: h`<button type="button" class="b" data-prep="${l.id}">Preparar</button>` }))}</ul>` : h`<p>No tienes nada más en revisión que no haya cerrado.</p>` }); v.el.addEventListener('click', q => { const b = q.target.closest('[data-prep]'); if (b) S.ir(ruta(b.dataset.prep)); }); };
 
   /* ---------- mesa de trabajo ---------- */
   const numero = (v, u) => v == null ? '' : u === 'pct' ? String(v).replace('.', ',') : S.num(v) === String(v) || Number.isInteger(v) ? S.num(v) : S.eur2(v).replace('\u00a0€', '');
@@ -197,9 +218,9 @@
   S.paginas.mis = {
     t: 'Mis pujas',
     pintar(caja, arg) { el = caja; id = arg ? arg.replace(/--/g, '_') : null; if (id && !S.lote.has(id)) id = null; id ? pintarUna() : pintarLista(); },
-    marcas() { if (!id) { pintarLista(); S.cargarFotos(el); } },
-    pujas() { if (!id) { pintarLista(); S.cargarFotos(el); } },
+    marcas() { if (!id) { const y = scrollY; lista(); scrollTo(0, y); } },
+    pujas() { this.marcas(); },
     ocupada: () => !!(mesa && (mesa.sucio || mesa.conflicto)),
-    salir() { dejar(); id = null; }
+    salir() { dejar(); quitarMapa(); id = null; }
   };
 })(window.S);

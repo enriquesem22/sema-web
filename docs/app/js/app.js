@@ -6,9 +6,9 @@
   let actual = null;
 
   const iniciales = n => String(n || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?';
-  const contar = () => ({ subastas: S.listas.pendientes().length, revision: S.listas.revision().filter(S.enPlazo).length, mis: S.misPujas().filter(p => p.estado !== 'archivada').length, pizarra: S.tocaAMi() });
+  const contar = () => ({ subastas: S.listas.subastas().length, revision: S.listas.revision().filter(S.viva).length, mis: S.misPujas().filter(p => p.estado !== 'archivada').length, pizarra: S.tocaAMi() });
   const pintarMenu = () => {
-    const n = contar(), aqui = (S.paginaRuta || 'hoy').split('-')[0], que = { subastas: 'sin clasificar', revision: 'en plazo', mis: 'preparadas', pizarra: 'que te tocan ahora' };
+    const n = contar(), aqui = (S.paginaRuta || 'hoy').split('-')[0], que = { subastas: 'sin clasificar', revision: 'sin cerrar', mis: 'preparadas', pizarra: 'que te tocan ahora' };
     S.pon(S.$('.lateral nav'), MENU.map(m => m === '-' ? S.crudo('<hr>') : h`<a href="#${m[0]}" data-ir="${m[0]}" ${aqui === m[0] ? S.crudo('aria-current="page"') : ''}>${S.i(m[0])}<span>${m[1]}</span>${n[m[0]] ? h`<b class="n" title="${n[m[0]]} ${que[m[0]]}">${n[m[0]]}<span class="oculto"> ${que[m[0]]}</span></b>` : ''}</a>`));
     const fuera = ['pizarra', 'calendario', 'historico', 'descartadas'].includes(aqui);
     S.pon(S.$('.abajo'), h`${MENU.slice(0, 4).map(m => h`<a href="#${m[0]}" data-ir="${m[0]}" ${aqui === m[0] ? S.crudo('aria-current="page"') : ''}>${S.i(m[0])}<span>${m[1]}</span>${n[m[0]] ? h`<b class="n">${n[m[0]]}</b>` : ''}</a>`)}<button type="button" data-mas-menu ${fuera ? S.crudo('aria-current="page"') : ''}>${S.i('mas')}<span>Más</span></button>`);
@@ -37,10 +37,10 @@
     const i = S.$('input', v.el), r = S.$('.busca-r', v.el);
     const pintar = () => {
       const w = S.norm(i.value).split(/\s+/).filter(Boolean); if (!w.length) { S.pon(r, h`<p class="gris busca-v">Busca en las ${S.num(S.subs.length)} subastas del panel, abiertas o cerradas, y en el Histórico.</p>`); return; }
-      const xs = S.subs.filter(s => { const t = S.norm(s.sub + ' ' + (s.aut || '') + ' ' + s.lotes.map(l => l.b.map(b => [b.t, b.dir, b.mun, b.cp, b.rc].join(' ')).join(' ')).join(' ')); return w.every(q => t.includes(q)); }).sort((a, b) => (S.enPlazo(b) ? 1 : 0) - (S.enPlazo(a) ? 1 : 0) || (S.enPlazo(a) ? a.fcT - b.fcT : b.fcT - a.fcT));
+      const xs = S.subs.filter(s => { const t = S.norm(s.sub + ' ' + (s.aut || '') + ' ' + s.lotes.map(l => l.b.map(b => [b.t, b.dir, b.mun, b.cp, b.rc].join(' ')).join(' ')).join(' ')); return w.every(q => t.includes(q)); }).sort((a, b) => S.viva(b) - S.viva(a) || (S.viva(a) ? S.porCierre(a, b) : b.fcT - a.fcT));
       const hs = S.hist.filter(x => !S.sub.has(x.sub) && w.every(q => S.norm(x.sub + ' ' + x.t + ' ' + x.mun).includes(q)));
-      S.listasFicha.busca = xs.map(s => s.sub); const a = xs.filter(S.enPlazo), z = xs.filter(s => !S.enPlazo(s));
-      S.pon(r, xs.length || hs.length ? h`${a.length ? h`<h3>En plazo <span class="cif gris">${a.length}</span></h3><ul class="filas" data-lista="busca">${a.slice(0, 12).map(s => S.fila(s, { botones: false }))}</ul>` : ''}${z.length ? h`<h3>Cerradas <span class="cif gris">${z.length}</span></h3><ul class="filas" data-lista="busca">${z.slice(0, 8).map(s => { const q = S.resultado(s.lotes[0]); return S.fila(s, { botones: false, dcha: h`<b class="cif">${q ? q.txt : 'Sin leer'}</b>${q && q.pct ? h`<span>${S.pct(q.pct)} del valor</span>` : ''}` }); })}</ul>` : ''}${hs.length ? h`<h3>Solo en el Histórico <span class="cif gris">${hs.length}</span></h3><ul class="cerca">${hs.slice(0, 10).map(x => h`<li><button type="button" data-h="${x.id}"><span>${S.tipo(x.t)} en ${x.mun}<small>${x.sub}, ${S.fechaAnio(x.fc)}</small></span><b class="cif">${x.r === 'des' ? 'Desierta' : x.p != null ? S.eur(x.p) : '—'}</b></button></li>`)}</ul>` : ''}` : h`<p class="gris busca-v">Nada con «${i.value}». Prueba con el municipio o con parte de la calle.</p>`); S.cargarFotos(r);
+      S.listasFicha.busca = xs.map(s => s.sub); const a = xs.filter(S.viva), z = xs.filter(s => !S.viva(s));
+      S.pon(r, xs.length || hs.length ? h`${a.length ? h`<h3>Sin cerrar <span class="cif gris">${a.length}</span></h3><ul class="filas" data-lista="busca">${a.slice(0, 12).map(s => S.fila(s, { botones: false }))}</ul>` : ''}${z.length ? h`<h3>Cerradas <span class="cif gris">${z.length}</span></h3><ul class="filas" data-lista="busca">${z.slice(0, 8).map(s => { const q = S.resultado(s.lotes[0]); return S.fila(s, { botones: false, dcha: h`<b class="cif">${q ? q.txt : 'Sin leer'}</b>${q && q.pct ? h`<span>${S.pct(q.pct)} del valor</span>` : ''}` }); })}</ul>` : ''}${hs.length ? h`<h3>Solo en el Histórico <span class="cif gris">${hs.length}</span></h3><ul class="cerca">${hs.slice(0, 10).map(x => h`<li><button type="button" data-h="${x.id}"><span>${S.tipo(x.t)} en ${x.mun}<small>${x.sub}, ${S.fechaAnio(x.fc)}</small></span><b class="cif">${x.r === 'des' ? 'Desierta' : x.p != null ? S.eur(x.p) : '—'}</b></button></li>`)}</ul>` : ''}` : h`<p class="gris busca-v">Nada con «${i.value}». Prueba con el municipio o con parte de la calle.</p>`); S.cargarFotos(r);
     };
     i.addEventListener('input', S.esperar(pintar, 120)); v.el.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b) S.fichaHistorica(S.histDe.get(b.dataset.h)); });
     i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return v.cerrar(); } if (e.key === 'Enter') { const a = S.$('[data-ficha]', r); if (a) a.click(); } }); pintar(); i.focus();
@@ -66,9 +66,13 @@
   D.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && arrancada) { e.preventDefault(); if (!S.ventanaArriba() || !S.ventanaArriba().el.classList.contains('v-busca')) S.abrirBuscador(); } });
 
   /* --- datos nuevos: se repinta sin mover la pantalla, y nunca debajo de una ventana ni mientras se escribe --- */
-  let arrancada = false, saliendo = false, debe = false, leido = 0;
+  let arrancada = false, saliendo = false, debe = 0, leido = 0;
   const escribiendo = () => /^(INPUT|TEXTAREA|SELECT)$/.test((D.activeElement || {}).tagName) || (D.activeElement || {}).isContentEditable;
-  const repintar = () => { if (S.ventanaArriba()) { debe = true; return; } debe = false; pintarMenu(); if (/^mis-/.test(S.paginaRuta) || escribiendo()) return; const y = scrollY; S.mostrar(S.paginaRuta, { quieto: true }); scrollTo(0, y); };
+  /* 1: solo se rehacen las listas, y así no se pierde el sitio en el mapa ni lo elegido; 2: la página entera */
+  const repintar = n => {
+    n = Math.max(n || 1, debe); if (S.ventanaArriba()) { debe = n; return; } debe = 0; pintarMenu(); if (/^mis-/.test(S.paginaRuta) || (n < 2 && escribiendo())) return;
+    const y = scrollY, p = S.paginas[actual]; if (n < 2 && p.marcas) p.marcas(); else S.mostrar(S.paginaRuta, { quieto: true }); scrollTo(0, y);
+  };
   S.on('sin-ventanas', () => { if (debe) repintar(); });
   S.on('datos', nuevo => { repintar(); if (nuevo) S.aviso('Hay datos nuevos del portal, leídos el ' + S.fechaHora(S.mio.generado), { icono: 'ok' }); });
   const alDia = () => { leido = Date.now(); S.refrescar().catch(() => { leido = 0; }); };
@@ -76,6 +80,9 @@
   window.addEventListener('online', () => { if (arrancada) alDia(); });
   /* Las cuentas atrás se repasan al cambiar la hora; los datos, cada media hora si la página sigue a la vista */
   let hora = Math.floor(Date.now() / 36e5); setInterval(() => { if (!arrancada || D.hidden) return; if (Date.now() - leido > 18e5) return alDia(); const n = Math.floor(Date.now() / 36e5); if (n !== hora) { hora = n; repintar(); } }, 60000);
+
+  /* Al girar la tableta o cambiar el ancho de la ventana, el mapa de las listas pasa de ir al lado a ir en una ventana, o al revés */
+  window.matchMedia('(min-width:1100px)').addEventListener('change', () => { if (arrancada) repintar(2); });
 
   /* Direcciones de la versión anterior (#sp_vista=revision&sp_sel=SUB-…) */
   const deAntes = r => { if (!/(^|&)sp_/.test(r)) return r; const p = new URLSearchParams(r), v = p.get('sp_vista') || '', sub = p.get('sp_sel'), inm = p.get('sp_inm'); if (v === 'mis' && inm) return 'mis-' + inm.split('_').slice(0, 2).join('--'); if (sub) return 'ficha-' + sub; return { revision: 'revision', descartada: 'descartadas', mis: 'mis', calendario: 'calendario', historico: 'historico' }[v] || 'subastas'; };

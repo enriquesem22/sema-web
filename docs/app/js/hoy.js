@@ -4,7 +4,7 @@
   const h = S.h;
 
   const dias = () => {
-    const m = new Map(); S.listas.subastas().filter(S.enPlazo).forEach(s => { const d = S.diaIso(s.fc); if (!m.has(d)) m.set(d, { d, mias: [], otras: [] }); m.get(d)[S.mia(s) ? 'mias' : 'otras'].push(s); });
+    const m = new Map(); S.subs.filter(s => S.enPlazo(s) && s.inm.some(b => S.marca(b) !== 'des')).forEach(s => { const d = S.diaIso(s.fc); if (!m.has(d)) m.set(d, { d, mias: [], otras: [] }); m.get(d)[S.mia(s) ? 'mias' : 'otras'].push(s); });
     return [...m.values()].sort((a, b) => a.d < b.d ? -1 : 1);
   };
   const diaTxt = d => { const r = S.diaRel(d + 'T12:00:00'); return r ? S.mayus(r) : 'El ' + S.semana(d + 'T12:00:00') + (S.diasHasta(d + 'T12:00:00') > 6 ? ' ' + S.fecha(d + 'T12:00:00') : ''); };
@@ -28,16 +28,16 @@
   S.paginas.hoy = {
     t: 'Hoy',
     pintar(el) {
-      const ds = dias(), pend = S.listas.pendientes().sort(S.porCierre), rev = S.subs.filter(s => S.enPlazo(s) && S.mia(s)).sort(S.porCierre), mio = ds.find(x => x.mias.length);
-      const fin = S.subs.filter(s => !S.enPlazo(s) && S.mia(s)).sort((a, b) => b.fcT - a.fcT), nMov = S.movil() ? 4 : 8;
+      const ds = dias(), pend = S.listas.subastas().sort(S.porCierre), rev = S.subs.filter(s => S.viva(s) && S.mia(s)).sort(S.porCierre), mio = ds.find(x => x.mias.length);
+      const fin = S.subs.filter(s => !S.viva(s) && S.mia(s)).sort((a, b) => b.fcT - a.fcT), nMov = S.movil() ? 4 : 8;
       S.listasFicha.sigo = rev.map(s => s.sub); S.listasFicha.fin = fin.map(s => s.sub); S.listasFicha.pend = pend.map(s => s.sub);
       const tit = mio ? diaTxt(mio.d) + (mio.mias.length === 1 ? ' cierra una de las que sigues' : ' cierran ' + mio.mias.length + ' de las que sigues') : ds.length ? diaTxt(ds[0].d) + ' cierran ' + S.varios(ds[0].otras.length, 'subasta', 'subastas') + ' sin clasificar' : 'No hay ninguna subasta abierta';
       S.pon(el, h`<header class="cab"><div class="cab-t"><h1>${S.fechaLarga(S.ahora())}</h1><p>Última lectura del portal: ${S.fechaHora(S.mio.generado)}</p></div><div class="cab-b"><button type="button" class="b" data-buscar>${S.i('buscar')}Buscar</button></div></header>
-      <section class="cielo sobre-navy"><div class="cielo-t"><h2>${tit}</h2>${pend.length ? h`<p>Te ${pend.length === 1 ? 'queda una' : 'quedan ' + pend.length} por clasificar y la primera cierra ${S.diaRel(pend[0].fc) || 'el ' + S.fecha(pend[0].fc)} a las ${S.hora(pend[0].fc)}.</p>` : ds.length ? h`<p>Lo tienes todo clasificado.</p>` : h`<p>La lista se renueva cada noche con lo que publica el portal.</p>`}
+      <section class="cielo sobre-navy"><div class="cielo-t"><h2>${tit}</h2>${pend.length ? h`<p>Te ${pend.length === 1 ? 'queda una' : 'quedan ' + pend.length} por clasificar${pend[0].fc ? ' y la primera cierra ' + (S.diaRel(pend[0].fc) || 'el ' + S.fecha(pend[0].fc)) + ' a las ' + S.hora(pend[0].fc) : pend.length === 1 ? ', que aún no se ha abierto' : ', todas por abrir'}.</p>` : ds.length ? h`<p>Lo tienes todo clasificado.</p>` : h`<p>La lista se renueva cada noche con lo que publica el portal.</p>`}
         <ul class="ley"><li><i class="k-m"></i>Las que sigues</li><li><i class="k-o"></i>Sin clasificar</li></ul></div>${torres(ds)}</section>
       <section class="sec hoy-pz">${S.tocaHoy()}</section>
-      <section class="sec" data-lista="sigo"><div class="sec-c"><h2>Lo que sigues</h2><p>${S.varios(rev.length, 'subasta en plazo', 'subastas en plazo')}</p><a class="b-texto" href="#revision" data-ir="revision">Ver en revisión</a></div>${rev.length ? h`<ul class="sigos">${rev.slice(0, nMov).map(sigo)}</ul>${rev.length > nMov ? h`<button type="button" class="b sigos-mas" data-mas>Ver las ${rev.length - nMov} que faltan</button>` : ''}` : h`<div class="vacio"><h3>Aún no sigues ninguna</h3><p>Pon en revisión las que te interesen y saldrán aquí por orden de cierre.</p>${S.editor ? h`<button type="button" class="b b-fuerte" data-clasificar>Clasificar</button>` : ''}</div>`}</section>
-      <div class="hoy-2"><section class="sec por" data-lista="pend"><div class="sec-c"><h2>Sin clasificar</h2></div>${pend.length ? h`<div class="por-c"><div class="por-f" aria-hidden="true">${pend.filter(s => s.inm.some(b => b.f)).slice(0, 6).map(s => S.fotoSub(s, { alt: '' }))}</div><div class="por-t"><p><b class="cif">${pend.length}</b> ${pend.length === 1 ? 'subasta en plazo que aún no has mirado' : 'subastas en plazo que aún no has mirado'}.${S.editor ? ' Pásalas de una en una: descartar, revisar o dejar para luego.' : ''}</p>${S.editor ? h`<button type="button" class="b b-fuerte" data-clasificar>Clasificar una a una</button>` : ''}<a class="b-texto" href="#subastas" data-ir="subastas">Verlas en la lista</a></div></div>` : h`<p class="gris">No queda ninguna.</p>`}</section>
+      <section class="sec" data-lista="sigo"><div class="sec-c"><h2>Lo que sigues</h2><p>${S.recuento(rev)}</p><a class="b-texto" href="#revision" data-ir="revision">Ver en revisión</a></div>${rev.length ? h`<ul class="sigos">${rev.slice(0, nMov).map(sigo)}</ul>${rev.length > nMov ? h`<button type="button" class="b sigos-mas" data-mas>Ver las ${rev.length - nMov} que faltan</button>` : ''}` : h`<div class="vacio"><h3>Aún no sigues ninguna</h3><p>Pon en revisión las que te interesen y saldrán aquí por orden de cierre.</p>${S.editor ? h`<button type="button" class="b b-fuerte" data-clasificar>Clasificar</button>` : ''}</div>`}</section>
+      <div class="hoy-2"><section class="sec por" data-lista="pend"><div class="sec-c"><h2>Sin clasificar</h2></div>${pend.length ? h`<div class="por-c"><div class="por-f" aria-hidden="true">${pend.filter(s => s.inm.some(b => b.f)).slice(0, 6).map(s => S.fotoSub(s, { alt: '' }))}</div><div class="por-t"><p><b class="cif">${pend.length}</b> ${pend.length === 1 ? 'subasta que aún no has mirado' : 'subastas que aún no has mirado'}.${S.editor ? ' Pásalas de una en una: descartar, revisar o dejar para luego.' : ''}</p>${S.editor ? h`<button type="button" class="b b-fuerte" data-clasificar>Clasificar una a una</button>` : ''}<a class="b-texto" href="#subastas" data-ir="subastas">Verlas en la lista</a></div></div>` : h`<p class="gris">No queda ninguna.</p>`}</section>
       <section class="sec" data-lista="fin"><div class="sec-c"><h2>Han cerrado</h2><p>De las que seguías</p></div>${fin.length ? h`<ul class="res">${fin.slice(0, 5).map(s => { const l = S.lotesVivos(s)[0], r = S.resultado(l); return h`<li><a href="#ficha-${s.sub}" data-ficha="${s.sub}"><span><b>${S.titulo(s)}</b><small>${S.direccion(s)}, ${S.fecha(s.fc)}</small></span><span class="der"><b class="cif">${r ? r.txt : 'Sin leer'}</b>${r && r.pct ? h`<small>${S.pct(r.pct)} del valor</small>` : ''}</span></a></li>`; })}</ul>` : h`<p class="gris">Ninguna todavía.</p>`}</section></div>`);
       const mas = S.$('[data-mas]', el); if (mas) mas.addEventListener('click', () => { S.$('.sigos', el).insertAdjacentHTML('beforeend', String(h`${rev.slice(nMov).map(sigo)}`)); mas.remove(); S.cargarFotos(el); });
       this.pizarra = () => S.pon(S.$('.hoy-pz', el), S.tocaHoy());
@@ -46,7 +46,7 @@
   };
 
   /* --- ventana de un día: lista a un lado, mapa al otro --- */
-  S.diaDe = { fin: s => s.ret ? null : S.diaIso(s.fc), ini: s => s.fi ? S.diaIso(s.fi) : null, reg: s => s.reg ? S.diaIso(s.reg) : null };
+  S.diaDe = { fin: s => s.ret || !s.fc ? null : S.diaIso(s.fc), ini: s => s.fi ? S.diaIso(s.fi) : null, reg: s => s.reg ? S.diaIso(s.reg) : null };
   S.ventanaDia = (d, ev, pv) => {
     ev = ev || 'fin'; const todas = S.subs.filter(s => s.inm.length && S.diaDe[ev](s) === d && (!pv || s.inm.some(b => b.pv === pv))).sort((a, b) => (S.mia(b) ? 1 : 0) - (S.mia(a) ? 1 : 0) || S.porCierre(a, b));
     const f = d + 'T12:00:00', clave = 'dia' + d; let ver = 'vivas';
@@ -62,6 +62,4 @@
     if (!S.movil()) { mapa = new S.Mapa(S.$('.dia-m', v.el), { nombre: 'Subastas de ese día', alTocar: ps => ps && S.abrirFicha(ps[0].id, { lista: S.listasFicha[clave] }) }); mapa.puntos(S.aPuntos(vis())); mapa.listo.then(() => mapa.verTodo()); }
     v.el.addEventListener('click', e => { const b = e.target.closest('[data-ver]'); if (b) { ver = b.dataset.ver; pintar(); } });
   };
-  /* Subastas a puntos del mapa: uno por subasta, con su valor */
-  S.aPuntos = ss => ss.map(s => { const b = S.vivos(s).find(x => x.lat != null); if (!b) return null; const v = S.valores(s); return { id: s.sub, lat: b.lat, lon: b.lon, ine: b.ine, cl: S.mia(s) ? 'rev' : S.estado(s) === 'des' ? 'des' : 'sin', txt: v ? S.mini(v.min) + (v.n > 1 && v.max !== v.min ? '+' : '') : '?', globo: h`<b>${S.titulo(s)}</b>${S.direccion(s)}<br><span class="cif">${S.textoValor(s)}</span>, ${S.minus(S.cierre(s).c)}` }; }).filter(Boolean);
 })(window.S);

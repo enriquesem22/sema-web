@@ -5,12 +5,19 @@
 
   /* --- cierre --- */
   S.cierre = s => {
+    if (!s.fc && S.viva(s) && s.raw.estado_portal === 'Próxima apertura') return { t: 'Aún no se ha abierto', c: 'Próxima apertura', q: 'el portal le pondrá fecha de cierre al abrirla', f: 'sin fecha de cierre' };
     if (!s.fc) return { t: 'La ficha no dice cuándo cierra', c: 'Sin fecha', q: '', f: '', fin: 1 };
     const hora = S.hora(s.fc);
     if (S.enPlazo(s)) { const r = S.diaRel(s.fc); return { t: 'Cierra ' + (r || 'el ' + S.semana(s.fc) + ' ' + S.fecha(s.fc)) + ' a las ' + hora, c: S.diaCorto(s.fc) + ', ' + hora, q: S.queda(s.fc), f: S.falta(s.fc), urge: s.fcT - S.ahora() < 1728e5 }; }
     if (S.pasada(s)) return { t: 'Tenía que cerrar ' + (S.diaRel(s.fc) || 'el ' + S.fecha(s.fc)) + ' a las ' + hora, c: S.fecha(s.fc), q: 'sin confirmar', f: 'sin confirmar', fin: 1, duda: 1 };
     if (s.ret) return { t: s.ret + '. Iba a cerrar el ' + S.fecha(s.fc), c: s.ret.split(' ')[0], q: S.minus(s.ret), f: 'iba a cerrar el ' + S.fecha(s.fc), fin: 1 };
     return { t: 'Cerró el ' + S.fecha(s.fc), c: S.fecha(s.fc), q: 'cerrada', f: 'cerrada', fin: 1 };
+  };
+  /* «14 subastas en plazo, 3 por abrir y 12 ya cerradas» */
+  S.recuento = ss => {
+    const p = ss.filter(S.enPlazo).length, a = ss.filter(S.viva).length - p, z = ss.length - p - a, xs = [];
+    if (p || !a) xs.push(S.varios(p, 'subasta en plazo', 'subastas en plazo')); if (a) xs.push(p ? a + ' por abrir' : S.varios(a, 'subasta por abrir', 'subastas por abrir')); if (z) xs.push(S.varios(z, 'ya cerrada', 'ya cerradas'));
+    return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1] : xs[0];
   };
   /* --- puja con su fecha de lectura --- */
   S.lineaPuja = p => p.imp != null ? h`<b class="cif">${S.eur(p.imp)}</b> <span class="gris">última puja, leída el ${S.fecha(p.t)}</span>` : p.t ? h`${S.textoPuja(p)} <span class="gris">el ${S.fecha(p.t)}</span>` : S.textoPuja(p);
@@ -40,12 +47,21 @@
       <p class="cuando solo-movil"><b>${c.c}</b><span>${c.f}</span></p><p class="tar-v cif">${S.mayus(S.textoValor(s))}</p><p class="tar-p">${S.pujaCorta(p)}</p>${av.length ? h`<p class="tar-a">${av.map(x => h`<span>${x}</span>`)}</p>` : ''}</div>
       <div class="tar-b">${S.estadoHtml(s)}<span class="tar-m">${S.botonesMarca(s)}</span></div></article>`;
   };
-  /* --- fila compacta --- */
+  /* --- fila compacta. bs: de qué inmuebles habla, si no es de todos los vivos; ir: a qué página lleva, si no es a la ficha --- */
   S.fila = (s, o) => {
-    o = o || {}; const c = S.cierre(s), mia = S.mia(s);
-    return h`<li class="fila" data-sub="${s.sub}">${S.fotoSub(s, { oro: mia, alt: '' })}<div class="fila-t"><h3><a href="#ficha-${s.sub}" data-ficha="${s.sub}">${o.titulo || S.titulo(s)}</a></h3><p class="gris">${S.direccion(s)}</p>${o.sinCierre ? '' : h`<p class="cuando"><b>${c.c}</b><span>${c.f}</span></p>`}</div>
+    o = o || {}; const c = S.cierre(s), mia = S.mia(s), bs = o.bs || S.vivos(s);
+    return h`<li class="fila" data-sub="${s.sub}">${S.fotoHtml(bs.find(b => b.f) || bs[0], { oro: mia, alt: '' })}<div class="fila-t"><h3>${o.ir ? h`<a href="#${o.ir}" data-ir="${o.ir}">` : h`<a href="#ficha-${s.sub}" data-ficha="${s.sub}">`}${o.titulo || S.titulo(s, bs)}</a></h3><p class="gris">${S.direccion(s, bs)}</p>${o.sinCierre ? '' : h`<p class="cuando"><b>${c.c}</b><span>${c.f}</span></p>`}</div>
       <div class="fila-n">${o.dcha || h`<b class="cif">${S.textoValor(s)}</b><span>${S.pujaCorta(S.pujaSub(s))}</span>`}</div>${o.botones === false ? '' : h`<div class="fila-b">${o.botones || S.botonesMarca(s)}</div>`}</li>`;
   };
+
+  /* --- puntos del mapa: el primer inmueble con ubicación y el valor de sus lotes. de(s): qué inmuebles, si no son todos los vivos --- */
+  S.punto = (id, s, bs) => {
+    const b = bs.find(x => x.lat != null); if (!b) return null; const v = [...new Set(bs.map(x => x.lt))].map(l => l.v).filter(x => x != null), min = Math.min(...v), igual = min === Math.max(...v);
+    return { id, lat: b.lat, lon: b.lon, ine: b.ine, cl: S.mia(s) ? 'rev' : S.estado(s) === 'des' ? 'des' : 'sin', txt: v.length ? S.mini(min) + (igual ? '' : '+') : '?', globo: h`<b>${S.titulo(s, bs)}</b>${S.direccion(s, bs)}<br><span class="cif">${v.length ? (igual ? '' : 'Desde ') + S.eur(min) : 'No consta'}</span>, ${S.minus(S.cierre(s).c)}` };
+  };
+  S.aPuntos = (ss, de) => ss.map(s => S.punto(s.sub, s, (de || S.vivos)(s))).filter(Boolean);
+  /* «14 subastas en el mapa», o «14 de 16» si a alguna le falta la ubicación */
+  S.enMapa = (n, total, uno, muchos) => (n < total ? n + ' de ' : '') + S.varios(total, uno, muchos) + ' en el mapa';
 
   /* --- clasificar --- */
   S.clasificar = (s, estado, bs) => {

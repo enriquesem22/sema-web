@@ -4,8 +4,13 @@
   const proj = d3.geoMercator().scale(4880).center([-3.7, 39.2]).translate([0, 0]), trazo = d3.geoPath(proj);
   const COS40 = Math.cos(40 * Math.PI / 180);
   const C = { mar: '#E6EBF2', tierra: '#F4F6F9', prov: '#FFFFFF', bordeCcaa: '#D5DCE6', bordeProv: '#8D99AE', bordeMun: '#DDE2EA', texto: '#59616E', navy: '#14213D', oro: '#A8854F', oroClaro: '#D3B684', gris: '#8A93A3' };
-  /* Mismo reparto de vías que la web actual, en gris azulado */
-  const VIA = { motorway: [22, 1.4, '#9BA8BD', 9e9, 10], trunk: [18, 1.2, '#A5B1C4', 9e9, 9], primary: [15, 1, '#B2BCCC', 9e9, 8], secondary: [13, .9, '#BFC8D5', 150, 7], tertiary: [11, .8, '#CAD1DC', 60, 6], unclassified: [8, .6, '#D3D9E2', 30, 5], residential: [8, .6, '#D3D9E2', 30, 5], road: [7, .6, '#DBE0E8', 30, 4], living_street: [7, .6, '#DBE0E8', 30, 4], pedestrian: [6, .5, '#E2E6EC', 30, 3], service: [5, .5, '#E2E6EC', 15, 2] };
+  /* Vías en gris azulado, más oscuras cuanto más importantes: [ancho real en metros, mínimo en píxeles, color cuando es una
+     línea fina, se ve por debajo de estos metros por píxel, orden, relleno y borde cuando ya se ve ancha] */
+  const VIA = {
+    motorway: [22, 2, '#8D9DB6', 9e9, 10, '#B3C0D4', '#7E8FAB'], trunk: [18, 1.8, '#97A6BD', 9e9, 9, '#BDC9DA', '#8A9AB3'], primary: [15, 1.5, '#A6B3C7', 9e9, 8, '#CDD6E3', '#98A7BD'],
+    secondary: [13, 1.1, '#B8C3D2', 150, 7, '#DFE5EE', '#A9B5C8'], tertiary: [11, .9, '#C6CEDA', 60, 6, '#EEF1F6', '#B7C1D0'],
+    unclassified: [8, .6, '#D3D9E2', 30, 5, '#FFFFFF', '#C4CCD8'], residential: [8, .6, '#D3D9E2', 30, 5, '#FFFFFF', '#C4CCD8'], road: [7, .6, '#DBE0E8', 30, 4, '#FFFFFF', '#C4CCD8'], living_street: [7, .6, '#DBE0E8', 30, 4, '#FFFFFF', '#C4CCD8'], pedestrian: [6, .5, '#E2E6EC', 30, 3, '#F1F3F7', '#C4CCD8'], service: [5, .5, '#E2E6EC', 15, 2, '#FFFFFF', '#C4CCD8']
+  };
   const CLASES = Object.keys(VIA).sort((a, b) => VIA[a][4] - VIA[b][4]);
 
   /* --- bases compartidas entre mapas --- */
@@ -44,7 +49,13 @@
     }
     ini[n] = p; return { n, xy, ini, caja, larga, tipo, nombre, nombres: doc.nombres || [] };
   };
-  const pedirVias = (k, listo) => { if (base.vias[k]) return; base.vias[k] = 'cargando'; S.leer('geo/' + k + '.json').then(d => { setTimeout(() => { base.vias[k] = decodificar(d); listo(); }, 0); }).catch(() => { delete base.vias[k]; }); };
+  /* Al llegar una capa se repintan todos los mapas que la esperan (se puede cambiar de página mientras baja). Si falla la red, se vuelve a pedir */
+  const esperan = {};
+  const pedirVias = (k, listo) => {
+    if (base.vias[k] && base.vias[k] !== 'cargando') return; (esperan[k] = esperan[k] || new Set()).add(listo); if (base.vias[k]) return; base.vias[k] = 'cargando';
+    const avisar = () => { const xs = esperan[k] || []; delete esperan[k]; xs.forEach(f => f()); };
+    S.leer('geo/' + k + '.json').then(d => { setTimeout(() => { base.vias[k] = decodificar(d); avisar(); }, 0); }, e => { if (e && e.noEsta) { base.vias[k] = 'falta'; return; } delete base.vias[k]; setTimeout(avisar, 5000); });
+  };
 
   /* o: { alTocar(puntos), alZona(id), dosDedos, zonas } */
   S.Mapa = function (caja, o) {
@@ -63,8 +74,9 @@
     });
     const sel = o.mini ? d3.select(cv) : d3.select(cv).call(zoom).on('dblclick.zoom', null); if (o.mini) cv.tabIndex = -1; if (o.dosDedos) cv.style.touchAction = 'pan-y';
     const mover = (nt, ms) => { if (o.mini) { t = nt; pedir(); return; } if (ms && !S.quieto() && w) { animando = true; sel.transition().duration(ms).call(zoom.transform, nt); } else sel.call(zoom.transform, nt); };
-    const encajar = (b, margen, kmax, ms) => { if (!w || !h) { encaje = [b, margen, kmax]; return; } const k = Math.min((w - margen * 2) / Math.max(b[2] - b[0], 1e-6), (h - margen * 2) / Math.max(b[3] - b[1], 1e-6), kmax); mover(d3.zoomIdentity.translate(w / 2 - k * (b[0] + b[2]) / 2, h / 2 - k * (b[1] + b[3]) / 2).scale(k), ms); };
-    m.verTodo = ms => { if (!ps.length) return m.verProv(null, ms); let b = [1e9, 1e9, -1e9, -1e9]; ps.forEach(p => { b = [Math.min(b[0], p.x), Math.min(b[1], p.y), Math.max(b[2], p.x), Math.max(b[3], p.y)]; }); encajar(b, 46, 90, ms); };
+    /* margen: en píxeles, o [a los lados, arriba y abajo] */
+    const encajar = (b, margen, kmax, ms) => { if (!w || !h) { encaje = [b, margen, kmax]; return; } const [mx, my] = [].concat(margen, margen), k = Math.min((w - mx * 2) / Math.max(b[2] - b[0], 1e-6), (h - my * 2) / Math.max(b[3] - b[1], 1e-6), kmax); mover(d3.zoomIdentity.translate(w / 2 - k * (b[0] + b[2]) / 2, h / 2 - k * (b[1] + b[3]) / 2).scale(k), ms); };
+    m.verTodo = ms => { if (!ps.length) return m.verProv(null, ms); let b = [1e9, 1e9, -1e9, -1e9]; ps.forEach(p => { b = [Math.min(b[0], p.x), Math.min(b[1], p.y), Math.max(b[2], p.x), Math.max(b[3], p.y)]; }); encajar(b, [Math.min(80, w * .2) || 80, 46], 90, ms); };   // a los lados, sitio para que los botones no tapen una etiqueta
     m.verProv = (p, ms) => { const f = p && base.prov[p]; const cs = S.ORDEN_PROV.map(q => base.prov[q] && base.prov[q].caja).filter(Boolean); encajar(f ? f.caja : [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[2])), Math.max(...cs.map(c => c[3]))], o.mini ? 8 : 24, 2000, ms); };
     m.verZona = (id, ms) => { const z = base.zona.get(id) || base.mun_ine.get(id); if (z) encajar(z.caja, 40, 400, ms); };
     m.centrar = (la, lo, mpp, ms) => { const q = proj([lo, la]), k = 1000 * Math.cos(la * Math.PI / 180) / COS40 / mpp; if (!w) { encaje = [[q[0], q[1], q[0], q[1]], 0, k]; return; } mover(d3.zoomIdentity.translate(w / 2 - k * q[0], h / 2 - k * q[1]).scale(k), ms); };
@@ -95,11 +107,14 @@
       if (conBarrio) { cx.strokeStyle = '#FFFFFF'; cx.lineWidth = 1.2 / k; base.barrios.forEach(f => { if (f.p.nivel === nivel && cabe(f.caja, v)) cx.stroke(f.path); }); }
       /* calles */
       if (mpp < 420 && !o.sinCalles) {
-        const capas = []; vis.forEach(p => { const fina = mpp < 34 ? 'calles-' + p : 'calles_red-' + p; if (!animando || base.vias[fina]) { pedirVias('calles_red-' + p, pedir); pedirVias(fina, pedir); } const c = base.vias[fina], r = base.vias['calles_red-' + p]; if (c && c.n) capas.push(c); else if (r && r.n) capas.push(r); });
+        /* Son dos archivos que se suman: «calles_red» lleva las carreteras y vías principales y «calles», solo el resto. Al acercar hacen falta los dos */
+        const capas = []; vis.forEach(p => ['calles_red-' + p].concat(mpp < 34 ? 'calles-' + p : []).forEach(k => { if (!animando) pedirVias(k, pedir); const c = base.vias[k]; if (c && c.n) capas.push(c); }));
         const g = {}; capas.forEach(c => { const cj = c.caja; for (let i = 0; i < c.n; i++) { if (mpp >= VIA[c.tipo[i]][3]) continue; const b = i * 4; if (cj[b] > v[2] || cj[b + 2] < v[0] || cj[b + 1] > v[3] || cj[b + 3] < v[1]) continue; (g[c.tipo[i]] || (g[c.tipo[i]] = [])).push(c, i); } });
-        const zs = CLASES.filter(c => g[c]).map(c => { const l = g[c], pa = new Path2D(); for (let j = 0; j < l.length; j += 2) { const q = l[j], i = l[j + 1], p1 = q.ini[i + 1]; let p = q.ini[i]; pa.moveTo(q.xy[p * 2], q.xy[p * 2 + 1]); for (p++; p < p1; p++) pa.lineTo(q.xy[p * 2], q.xy[p * 2 + 1]); } return { c, pa, px: Math.max(VIA[c][1], VIA[c][0] / mpp) }; });
-        zs.forEach(z => { if (z.px < 3.5) return; cx.strokeStyle = '#C4CCD8'; cx.lineWidth = (z.px + 2) / k; cx.stroke(z.pa); });
-        zs.forEach(z => { cx.globalAlpha = zonas ? .55 : 1; cx.strokeStyle = z.px >= 3.5 ? (z.c === 'pedestrian' ? '#F1F3F7' : '#FFFFFF') : VIA[z.c][2]; cx.lineWidth = z.px / k; cx.stroke(z.pa); cx.globalAlpha = 1; });
+        const fino = 1 - .3 * Math.max(0, Math.min(1, (mpp - 34) / 66));   // de lejos, líneas algo más finas para que no pesen más que los puntos
+        const salto = .7 / k;                                              // y sin los vértices que caen en el mismo píxel, para que el mapa se mueva suelto
+        const zs = CLASES.filter(c => g[c]).map(c => { const l = g[c], pa = new Path2D(); for (let j = 0; j < l.length; j += 2) { const q = l[j], i = l[j + 1], p1 = q.ini[i + 1]; let p = q.ini[i], x = q.xy[p * 2], y = q.xy[p * 2 + 1]; pa.moveTo(x, y); for (p++; p < p1; p++) { const x2 = q.xy[p * 2], y2 = q.xy[p * 2 + 1]; if (p < p1 - 1 && Math.abs(x2 - x) < salto && Math.abs(y2 - y) < salto) continue; pa.lineTo(x = x2, y = y2); } } return { c, pa, px: Math.max(VIA[c][1] * fino, VIA[c][0] / mpp) }; });
+        zs.forEach(z => { if (z.px < 3.5) return; cx.strokeStyle = VIA[z.c][6]; cx.lineWidth = (z.px + 2) / k; cx.stroke(z.pa); });
+        zs.forEach(z => { cx.globalAlpha = zonas ? .55 : 1; cx.strokeStyle = VIA[z.c][z.px >= 3.5 ? 5 : 2]; cx.lineWidth = z.px / k; cx.stroke(z.pa); cx.globalAlpha = 1; });
         if (mpp < 20) rotular(zs, g, mpp);
         cx.setTransform(a * k, 0, 0, a * k, a * t.x, a * t.y);
       }
@@ -172,5 +187,25 @@
     S.$('.mapa-b', caja).addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (!b) return; if (b.dataset.z === 'todo') return o.alVerTodo ? o.alVerTodo() : m.verTodo(400); const f = b.dataset.z === 'mas' ? 2 : .5; animando = true; S.quieto() ? sel.call(zoom.scaleBy, f) : sel.transition().duration(220).call(zoom.scaleBy, f); });
     m.listo = cargarLimites().then(() => { medir(); pedir(); if (document.fonts) document.fonts.ready.then(() => { anchos.clear(); pedir(); }); }).catch(() => { S.pon(globo, S.h`<p>No se ha podido cargar el mapa</p>`); globo.hidden = false; });
     medir(); return m;
+  };
+
+  /* ---------- el mapa de una lista (Subastas, En revisión y Mis pujas): al lado si cabe, y se recuerda si se quita; si no, en una ventana ---------- */
+  const ancha = window.matchMedia('(min-width:1100px)'); S.mapaCabe = () => ancha.matches;
+  S.mapaPuesto = clave => S.mapaCabe() && S.memoria.ver(clave) !== false;
+  S.huecoMapa = extra => S.h`<aside class="ex-m" aria-label="Mapa"><div class="ex-mc"></div>${extra || ''}<p class="ex-falta" data-falta hidden></p></aside>`;
+  S.botonMapa = puesto => S.h`<button type="button" class="b" data-vermapa aria-pressed="${!!puesto}">${S.i('mapa')}Mapa</button>`;
+  /* Pone los puntos de la lista y dice cuántas de ella no salen porque no tienen ubicación */
+  S.ponerPuntos = (el, m, ps, total) => { m.puntos(ps); const p = S.$('[data-falta]', el), n = total - ps.length; p.hidden = !n; p.textContent = n + ' sin ubicación'; };
+  /* Lo que se señala en la lista se señala en el mapa, y al revés. de: el atributo data- que lleva en la lista el id de cada punto */
+  S.mapaJunto = (el, de, o) => {
+    const m = new S.Mapa(S.$('.ex-mc', el), Object.assign({ alPasar: ps => { S.$$('.sobre', el).forEach(x => x.classList.remove('sobre')); (ps || []).forEach(p => { const t = S.$('.ex [data-' + de + '="' + p.id + '"]', el); if (t) t.classList.add('sobre'); }); } }, o));
+    el.onpointerover = e => { const t = e.target.closest('[data-' + de + ']'); m.resaltar(t ? t.dataset[de] : null); }; return m;
+  };
+  /* o: { titulo, puntos, lista (para pasar de una ficha a otra), fila(id) } */
+  S.ventanaMapa = o => {
+    let m = null; S.listasFicha.mapa = o.lista;
+    const v = S.ventana({ clase: 'v-mapa', titulo: o.titulo, cuerpo: S.h`<div class="vm"></div><div class="vm-f" hidden></div>`, alCerrar: () => m && m.destruir() }), f = S.$('.vm-f', v.el);
+    m = new S.Mapa(S.$('.vm', v.el), { nombre: o.titulo, alTocar: ps => { f.hidden = !ps; if (!ps) return m.elegir(null); m.elegir(ps[0].id); S.pon(f, S.h`<ul class="filas" data-lista="mapa">${ps.slice(0, 30).map(p => o.fila(p.id))}</ul>`); f.scrollTop = 0; S.cargarFotos(f); } });
+    m.puntos(o.puntos); m.listo.then(() => m.verTodo());
   };
 })(window.S);

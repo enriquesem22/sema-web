@@ -202,13 +202,14 @@
   S.vivos = s => { const v = s.inm.filter(b => S.marca(b) !== 'des'); return v.length ? v : s.inm; };
   S.enPlazo = s => s.act === 1 && s.fcT > S.ahora();
   S.pasada = s => s.act === 1 && s.fcT <= S.ahora();         // el portal la daba por abierta y ya ha llegado su hora
+  S.viva = s => s.act === 1 && !S.pasada(s);                 // sin cerrar: en plazo o anunciada (el portal no le pone fechas hasta que se abre)
   S.sinClasificar = s => s.inm.some(b => !S.marca(b));
   S.listas = {
-    subastas: () => S.subs.filter(s => s.act && s.inm.some(b => S.marca(b) !== 'des')),
+    /* Lo que sale en «Subastas» y en «Clasificar una a una»: ni cerradas, ni descartadas, ni en revisión, ni en Mis pujas */
+    subastas: () => S.subs.filter(s => S.viva(s) && s.inm.length && S.sinClasificar(s) && !S.mia(s)),
     revision: () => S.subs.filter(s => s.inm.some(b => S.marca(b) === 'rev')),
     descartadas: () => S.subs.filter(s => s.inm.some(b => S.marca(b) === 'des')),
-    pendientes: () => S.subs.filter(s => S.enPlazo(s) && s.inm.length && S.sinClasificar(s)),
-    otros: () => S.subs.filter(s => s.act && !s.inm.length),
+    otros: () => S.subs.filter(s => S.viva(s) && !s.inm.length),
     mis: () => S.misPujas()
   };
   S.porCierre = (a, b) => (a.fcT || 9e15) - (b.fcT || 9e15) || (a.sub < b.sub ? -1 : 1);
