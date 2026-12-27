@@ -115,16 +115,22 @@
   };
   const tomarDocs = ds => { marcas.clear(); archivadas.clear(); S.boe.clear(); ds.forEach(tomarDoc); };
   const tomarMis = xs => { S.mis = new Map(xs.map(m => [m.id, { id: m.id, sub: m.sub, lote: m.lote, estado: m.estado, version: m.version || 0, creada: m.creada, proforma: (m.datos && m.datos.proforma) || null, tablas: (m.datos && m.datos.tablas) || [], nc: m.n_comentarios || 0, na: m.n_archivos || 0 }])); };
-  const leerEquipo = async () => sb ? pide(sb.from('perfiles').select('user_id,nombre').order('nombre')) : [];
+  /* Todas las cuentas. El nombre se pone en Supabase (tabla «perfiles») o cada uno el suyo, desde el menú; se vuelve a leer al abrir
+     «Equipo» y al volver a la página, para que lo cambiado allí se vea sin recargar */
+  S.leerEquipo = async () => {
+    const xs = sb ? await pide(sb.from('perfiles').select('user_id,nombre').order('nombre')) : [], yo = xs.find(p => p.user_id === S.yo.id); S.equipo = xs;
+    if (yo && yo.nombre !== S.yo.nombre) { S.yo = Object.assign({}, S.yo, { nombre: yo.nombre }); S.emitir('yo'); }
+  };
 
   S.cargar = async () => {
     const [c, docs, mis, yo] = await Promise.all([bajarTablas(), insistir(() => leerDocs()), siPuede(insistir(() => E.lista()), 'Mis pujas', []), siPuede(insistir(() => E.yo()), 'tu nombre', { id: null, nombre: null })]);
-    crudo = c; construir(c); tomarDocs(docs); tomarMis(mis); S.yo = yo; firma = JSON.stringify([docs, mis]); leerEquipo().then(xs => { S.equipo = xs; }).catch(() => { }); oir();
+    crudo = c; construir(c); tomarDocs(docs); tomarMis(mis); S.yo = yo; firma = JSON.stringify([docs, mis]); S.leerEquipo().catch(() => { }); oir();
   };
 
   /* Al volver a la página después de un rato: marcas, pujas propias y, si ha habido carga nocturna, todo lo demás */
   let refrescando = null, firma = '';
   S.refrescar = () => refrescando || (refrescando = (async () => {
+    S.leerEquipo().catch(() => { });
     const [ind, docs, mis] = await Promise.all([leerIndice(), leerDocs(), E.lista()]), nuevo = ind.de !== S.indiceDe, f = JSON.stringify([docs, mis]);
     if (enVuelo.size || (!nuevo && f === firma)) return false; firma = f;   // hay marcas guardándose (ya se verá en la siguiente) o nada nuevo
     if (nuevo) crudo = await bajarTablas(); construir(crudo);
@@ -359,5 +365,5 @@
     return D;
   };
   S.E = E;
-  S.firmar = async n => { n = String(n || '').trim().replace(/\s+/g, ' '); if (n.length < 2) throw new Error('Escribe tu nombre'); await E.ponerNombre(n); S.yo = Object.assign({}, S.yo, { nombre: n }); S.emitir('yo'); leerEquipo().then(xs => { S.equipo = xs; }).catch(() => { }); };
+  S.firmar = async n => { n = String(n || '').trim().replace(/\s+/g, ' '); if (n.length < 2) throw new Error('Escribe tu nombre'); await E.ponerNombre(n); S.yo = Object.assign({}, S.yo, { nombre: n }); S.emitir('yo'); S.leerEquipo().catch(() => { }); };
 })(window.S);

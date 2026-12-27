@@ -72,9 +72,12 @@ python -m http.server 8765 --directory docs
 ## Puesta en marcha
 
 1. **Supabase**: crear un proyecto gratuito. En «SQL Editor», ejecutar `supabase/esquema.sql` y después
-   `supabase/migrations/20261222090000_mis_subastas.sql`.
+   `supabase/migrations/20261222090000_mis_subastas.sql` y `20261227145455_nombres_desde_supabase.sql`.
 2. En «Authentication → Sign In / Providers», desactivar «Allow new users to sign up».
 3. En «Authentication → Users → Add user», crear los usuarios con su email y contraseña («Auto Confirm User»).
+   Salen solos en la ventana «Equipo» de la web, con la primera parte de su correo. El nombre se les pone en «Table Editor →
+   perfiles», columna `nombre`, y la web lo enseña al abrir «Equipo». Al borrar un usuario desaparece también de la web, salvo que
+   haya firmado comentarios o archivos. Lo hacen los disparadores de `20261227145455_nombres_desde_supabase.sql`.
 4. Dar permiso para marcar al titular, en el «SQL Editor»:
    `insert into public.editores (user_id) select id from auth.users where email = 'TU_EMAIL';`
 5. Copiar en `docs/config.js` la «Project URL» y la clave pública («anon» o «publishable»), en «Project Settings → API».
@@ -93,8 +96,8 @@ escribe algo en ella o se pulsa «Guardar en Mis pujas».
 - Los datos están en las tablas `mis_subastas`, `ms_comentarios`, `ms_archivos` y `perfiles` y en el almacenamiento privado
   `mis-subastas` (`supabase/migrations/20261222090000_mis_subastas.sql`; en un proyecto nuevo se ejecuta después de
   `esquema.sql`). La migración va antes que la web: sin ella la pestaña da error.
-- Comentar y subir archivos: cualquier usuario con sesión, firmado con el nombre que elige la primera vez. El autor lo pone
-  la base de datos: nadie puede firmar como otro. Añadir subastas, cambiar su estado, la proforma y las tablas: `editores`.
+- Comentar y subir archivos: cualquier usuario con sesión, firmado con su nombre de la tabla `perfiles` (lo pone el titular en
+  Supabase o cada uno desde el menú de la cuenta). El autor lo pone la base de datos: nadie puede firmar como otro. Añadir subastas, cambiar su estado, la proforma y las tablas: `editores`.
 - Puja máxima recomendada: la más alta con la que se cumplen los objetivos puestos en la proforma (rentabilidad si se vende,
   rentabilidad neta anual si se alquila; con los dos, manda el más exigente), menos el margen de seguridad. Sale solo de las
   cifras escritas: no hay valores por defecto, y avisa de los conceptos sin rellenar.
