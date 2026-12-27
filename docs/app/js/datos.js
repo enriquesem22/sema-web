@@ -4,6 +4,7 @@
    - Subastas, lotes, bienes y cierres: las tablas del almacenamiento privado que sube cada noche el flujo de GitHub.
    - Pujas y resultados: la vista «vista_lotes» y, encima, lo último que se haya leído con tu sesión del BOE (docs …/boe/<SUB>).
    - Marcas, archivadas y Mis pujas: se guardan al momento y se avisan entre dispositivos (Realtime).
+   - Pizarra: aparte, en plan.js.
    - Sin supabaseUrl en config.js funciona en modo local, con docs/datos-local/, para probar. */
 (function (S) {
   'use strict';
@@ -118,19 +119,19 @@
   /* Todas las cuentas. El nombre se pone en Supabase (tabla «perfiles») o cada uno el suyo, desde el menú; se vuelve a leer al abrir
      «Equipo» y al volver a la página, para que lo cambiado allí se vea sin recargar */
   S.leerEquipo = async () => {
-    const xs = sb ? await pide(sb.from('perfiles').select('user_id,nombre').order('nombre')) : [], yo = xs.find(p => p.user_id === S.yo.id); S.equipo = xs;
+    const xs = sb ? await pide(sb.from('perfiles').select('user_id,nombre').order('nombre')) : [], yo = xs.find(p => p.user_id === S.yo.id), otros = JSON.stringify(xs) !== JSON.stringify(S.equipo); S.equipo = xs; if (otros) S.emitir('pizarra');   // la pizarra lleva los nombres
     if (yo && yo.nombre !== S.yo.nombre) { S.yo = Object.assign({}, S.yo, { nombre: yo.nombre }); S.emitir('yo'); }
   };
 
   S.cargar = async () => {
-    const [c, docs, mis, yo] = await Promise.all([bajarTablas(), insistir(() => leerDocs()), siPuede(insistir(() => E.lista()), 'Mis pujas', []), siPuede(insistir(() => E.yo()), 'tu nombre', { id: null, nombre: null })]);
+    const [c, docs, mis, yo] = await Promise.all([bajarTablas(), insistir(() => leerDocs()), siPuede(insistir(() => E.lista()), 'Mis pujas', []), siPuede(insistir(() => E.yo()), 'tu nombre', { id: null, nombre: null }), siPuede(insistir(() => S.leerPizarras()), 'la pizarra')]);
     crudo = c; construir(c); tomarDocs(docs); tomarMis(mis); S.yo = yo; firma = JSON.stringify([docs, mis]); S.leerEquipo().catch(() => { }); oir();
   };
 
   /* Al volver a la página después de un rato: marcas, pujas propias y, si ha habido carga nocturna, todo lo demás */
   let refrescando = null, firma = '';
   S.refrescar = () => refrescando || (refrescando = (async () => {
-    S.leerEquipo().catch(() => { });
+    S.leerEquipo().catch(() => { }); S.leerPizarras().catch(() => { });
     const [ind, docs, mis] = await Promise.all([leerIndice(), leerDocs(), E.lista()]), nuevo = ind.de !== S.indiceDe, f = JSON.stringify([docs, mis]);
     if (enVuelo.size || (!nuevo && f === firma)) return false; firma = f;   // hay marcas guardándose (ya se verá en la siguiente) o nada nuevo
     if (nuevo) crudo = await bajarTablas(); construir(crudo);

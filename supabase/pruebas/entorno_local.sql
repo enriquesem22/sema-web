@@ -1,6 +1,6 @@
 -- Lo mínimo de Supabase para probar las migraciones en un Postgres vacío. No se ejecuta en el proyecto.
 create role anon; create role authenticated; create role service_role bypassrls;
-create schema auth; create table auth.users (id uuid primary key, email text);
+create schema auth; create table auth.users (id uuid primary key, email text, created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint);

@@ -7,6 +7,7 @@ El panel «SeMá Deal Finder» como web independiente de Claude, para que lo vea
   aunque se conozca la dirección de la web.
 - Las **marcas** «En revisión» y «Descartado», y las subastas archivadas del Histórico, las ven todos los usuarios.
   Solo los usuarios de la tabla `editores` pueden ponerlas o quitarlas. Lo impide el propio Supabase, no solo la página.
+- Las **pizarras** (planes de acción) son la excepción: cada una la ven solo el titular y las personas que él añade.
 - La descarga con la sesión del BOE se hace en el PC del titular; la web la lanza, sigue cómo va y enseña lo que baja.
 
 ## Cómo está hecha
@@ -34,6 +35,7 @@ Al cambiar un archivo hay que subir el número de su `?v=` en `docs/index.html`,
 | `ventanas.js` | Ventanas emergentes, avisos con «Deshacer», menús y direcciones (`#pagina`) |
 | `mapa.js`, `visor.js` | Mapa propio (D3) y visor de fotos, satélite del IGN y PDF |
 | `piezas.js`, `ficha.js` | Tarjetas, filas, clasificar y la ficha de cada subasta |
+| `plan.js`, `pizarra.js` | La Pizarra: sus datos y cuentas, y la página |
 | `hoy.js`, `subastas.js`, `revision.js`, `mis.js`, `calendario.js`, `historico.js` | Una por página (`revision.js` lleva también Descartadas) |
 | `boe.js` | Ventana «Descargar del BOE» |
 | `app.js` | Entrada con contraseña, menú, buscador, cuenta y arranque |
@@ -72,7 +74,8 @@ python -m http.server 8765 --directory docs
 ## Puesta en marcha
 
 1. **Supabase**: crear un proyecto gratuito. En «SQL Editor», ejecutar `supabase/esquema.sql` y después
-   `supabase/migrations/20261222090000_mis_subastas.sql` y `20261227145455_nombres_desde_supabase.sql`.
+   `supabase/migrations/20261222090000_mis_subastas.sql`, `20261227145455_nombres_desde_supabase.sql` y
+   `20261227190000_pizarra.sql`.
 2. En «Authentication → Sign In / Providers», desactivar «Allow new users to sign up».
 3. En «Authentication → Users → Add user», crear los usuarios con su email y contraseña («Auto Confirm User»).
    Salen solos en la ventana «Equipo» de la web, con la primera parte de su correo. El nombre se les pone en «Table Editor →
@@ -105,6 +108,27 @@ escribe algo en ella o se pulsa «Guardar en Mis pujas».
   importe; solo se usa si no hay descarga, o si es más reciente y la descarga no tenía importe. No es en tiempo real.
 - Panel de arriba: subastas a punto de pujar o pujando; dejan de contar 24 h después del cierre (la prórroga máxima).
 - Una subasta no se borra desde la web: se archiva, con todo lo que tiene.
+
+## Pizarra
+
+Planes de acción dibujados por fases (`docs/app/js/pizarra.js`; las cuentas, en `plan.js`). Cada paso tiene quién lo hace, para
+cuándo, cómo va (por hacer, en marcha, esperando o hecho) y una nota.
+
+- **Fases.** Cada una empieza cuando acaban las que se le digan; dos que esperan a la misma van en paralelo. Una fase acaba
+  cuando están hechos todos sus pasos.
+- **Ahora toca**: el primer paso sin hacer de cada fase abierta, lo que ya esté empezado y las bajadas de precio que han llegado.
+  Sale arriba de la pizarra y en Hoy: quien edita lo ve todo; los demás, lo suyo.
+- **Parado**: un paso que ya toca y al que se le ha pasado la fecha, o que lleva 7 días sin moverse (`S.DIAS_PARADO`). Cuenta
+  como movimiento cambiar cómo va, la nota, la persona o la fecha; ordenar la lista, no. Lo apunta la base de datos.
+- **Plan de precios** de una fase: precio de entrada, fecha de salida, cada cuántos días se cambia, cuánto baja (en % sobre el
+  precio anterior o en euros) y precio mínimo. De ahí sale el calendario; no hay valores por defecto. Cuando llega una bajada la
+  avisa hasta que se pulsa «Ya está cambiado». Al cambiar las cifras, el calendario vuelve a empezar.
+- **Quién puede qué** (`supabase/migrations/20261227190000_pizarra.sql`): crear y cambiar, `editores`; ver, ellos y las personas
+  añadidas con «Quién la ve»; marcar cómo va un paso y escribir su nota, también quien lo tiene asignado. Al dar un paso a alguien
+  que no la veía, pasa a verla, y la página lo avisa antes.
+- Una pizarra no se borra desde la web: se archiva. Fases y pasos sí se borran, sin vuelta atrás.
+- Este repositorio es público: lo que se escribe en las pizarras está solo en Supabase y no debe copiarse aquí, ni en pruebas.
+- Pruebas: `node supabase/pruebas/prueba_pizarra.js` (cuentas) y `supabase/pruebas/prueba_pizarra.sql` (permisos, en un Postgres local).
 
 ## Descargas con la sesión del BOE
 

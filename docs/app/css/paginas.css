@@ -126,3 +126,34 @@
   .p-descartadas .t th:nth-child(5),.p-descartadas .t td:nth-child(5){display:none}
 }
 @media (max-width:379px){.fi-pie .b .ico{display:none}.abajo a,.abajo button{letter-spacing:-.02em}}
+
+/* --- Pizarra: el plan por fases. En dorado, lo que toca ahora; en rojo, solo lo parado --- */
+.hoy-pz:empty{display:none}.sec-c p.pasa{color:var(--mal)}.pz-zs{margin-bottom:22px}.pz-zs .chip{text-decoration:none}.pz-zs .chip[aria-current]{background:var(--navy);border-color:var(--navy);color:#fff}
+.tcs{border-top:1px solid var(--linea)}.tc{display:grid;grid-template-columns:42px minmax(0,1.5fr) minmax(150px,1fr) minmax(150px,auto);gap:4px 16px;align-items:center;min-height:68px;padding:10px 0;border-bottom:1px solid var(--linea-2)}
+.tc-t button{color:var(--navy);line-height:1.35;text-underline-offset:3px}.tc-t button:hover,.pz-pt:hover{text-decoration:underline;text-decoration-color:var(--medio)}.tc-t small{display:block;color:var(--gris)}.tc-c{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:center}.tc>.b,.tc>.pz-q{justify-self:end}
+.pz-ok{width:42px;height:42px;display:grid;place-items:center;flex:none;border-radius:var(--r)}.pz-ok i{width:24px;height:24px;border:1.5px solid #8d99ae;border-radius:2px;display:grid;place-items:center;background:#fff}.pz-ok .ico{width:16px;height:16px;stroke-width:2.2}button.pz-ok:hover i{border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy)}
+.hecho .pz-ok i,.pz-ok[aria-pressed=true] i{background:var(--navy);border-color:var(--navy);color:#fff}.pz-ok.fijo i{border-color:var(--medio);background:var(--suave)}.hecho .pz-ok.fijo i{background:var(--navy)}.tc.parado .pz-ok.fijo i{border-color:var(--mal);color:var(--mal);background:#fff}
+.pz-q{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--navy)}.pz-q.pasa{color:var(--mal)}.pz-q .ico{width:16px;height:16px}
+
+.pz{overflow-x:auto;margin:0 -36px;padding:2px 36px 16px}.pz:focus-visible{outline-offset:-3px}.pz-d{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(290px,440px);gap:46px;width:100%}.pz-c{display:grid;gap:22px;align-content:start;min-width:0}
+.pz-l{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}.pz-l path{fill:none;stroke:#8d99ae;stroke-width:1.6}.pz-l .ok{stroke:var(--navy)}.pz-l .pu{fill:#8d99ae;stroke:none}.pz-l .pu.ok{fill:var(--navy)}
+.pz-f{position:relative;border:1px solid var(--linea);border-radius:var(--r-v);background:#fff;padding:6px 14px 14px}.pz-f.abierta{border-color:var(--navy)}.pz-f.espera{background:#FAFBFC}.pz-f>header{display:flex;align-items:center;gap:10px;min-height:46px}.pz-f h3{flex:1;font-size:17px;min-width:0}.pz-f>header .b-ico{margin-right:-10px}
+.pz-s{display:flex;gap:3px;margin:2px 0 10px}.pz-s i{flex:1;height:5px;background:var(--linea)}.pz-s .toca{background:var(--oro)}.pz-s .hecho{background:var(--navy)}
+.pz-e{color:var(--gris);font-size:14px;margin-bottom:8px}.pz-v{padding:6px 0}
+.pz-pr{display:grid;gap:1px;width:100%;margin:4px 0 8px;padding:10px 12px;border-radius:var(--r);background:var(--suave);font-size:14px;line-height:1.4}.pz-pr:hover{background:var(--linea-2)}.pz-pr b{color:var(--navy);font-size:15px}.pz-pr b.cif{font-size:20px;font-family:var(--cif)}
+.pz-p{display:grid;grid-template-columns:42px minmax(0,1fr);gap:4px;margin-left:-9px;padding:5px 0;border-top:1px solid var(--linea-2);position:relative}.pz-p:first-child{border-top:0}.pz-p>div{padding:8px 0 5px}.pz-p[draggable=true]{cursor:grab}.pz-pt{color:var(--navy);font-weight:650;line-height:1.35;text-underline-offset:3px}
+.pz-m{display:flex;flex-wrap:wrap;gap:1px 12px;font-size:14px;color:var(--gris);margin-top:2px}.pz-m .pz-q{font-weight:500;color:var(--gris)}.pz-m .pz-q.pasa,.pz-m .pasa{color:var(--mal);font-weight:600}.pz-p.hecho .pz-pt{color:var(--gris);font-weight:500}
+.pz-p.toca::before{content:"";position:absolute;left:-5px;top:8px;bottom:8px;width:3px;background:var(--oro)}.pz-p.toca .pz-ok i{border-color:var(--oro)}
+.pz-n{display:grid;grid-template-columns:minmax(0,1fr) 42px;gap:4px;margin-top:8px}.pz-n .in{border-color:var(--linea)}.pz-n .in:focus{border-color:var(--navy)}.pz-aqui{box-shadow:0 -3px 0 var(--navy)}
+.pz-form{display:grid;gap:18px}.pz-form fieldset,.pz-form .campo{border:0;margin:0;padding:0;min-width:0}.pz-form legend{padding:0;margin-bottom:6px}.pz-form fieldset{display:block}[data-tabla] .nota{margin-top:8px}.pz-2{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px}.v-paso{width:min(600px,calc(100vw - 40px))}.pz-form textarea.in{resize:vertical}
+.pz-es{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pz-es .chip{justify-content:center;padding:6px 8px;cursor:pointer}.pz-es input{position:absolute;opacity:0;pointer-events:none}.pz-es .chip:has(:checked){background:var(--navy);border-color:var(--navy);color:#fff}.pz-es .chip:has(:focus-visible){outline:2px solid var(--navy);outline-offset:2px}
+.pz-tras label,.pz-per label{display:flex;gap:12px;align-items:center;min-height:42px;cursor:pointer}.pz-per{margin-top:12px}.pz-per li{border-top:1px solid var(--linea-2);padding:5px 0}.pz-per b{display:block;color:var(--navy)}.pz-per small{color:var(--gris)}.pz-per input:disabled{opacity:.55}
+.pz-nota{white-space:pre-wrap}.pz-dias .in{padding-right:58px}.pz-dias i{width:52px}.pz-baja{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:8px}.pz-baja .in.cif{text-align:right}.pz-hoy td{background:var(--oro-suave);font-weight:650}.t .pasa{color:var(--mal)}
+@media (max-width:1180px){.pz{margin:0 -26px;padding:2px 26px 16px}}
+@media (max-width:959px){.tc{grid-template-columns:42px minmax(0,1fr) auto}.tc-c{grid-column:2;grid-row:2;font-size:14px}.tc>.b,.tc>.pz-q{grid-column:3;grid-row:1/3}}
+@media (max-width:759px){
+  .v-paso{width:100vw}.p-pizarra .cab-b{width:100%}.p-pizarra .cab-b .b{flex:1;padding:8px 10px}.pz{margin:0;padding:0;overflow:visible}.pz-d{grid-auto-flow:row;grid-auto-columns:auto;gap:16px}.pz-c{gap:16px}.pz-n{grid-template-columns:minmax(0,1fr) 46px}
+  .tc{grid-template-columns:42px minmax(0,1fr);gap:2px 8px;margin-left:-9px;padding:10px 0 12px}.tc-c{grid-row:auto}.tc>.b,.tc>.pz-q{grid-column:2;grid-row:auto;justify-self:start}.tc>.b{margin-top:6px}.tc>.pz-q{font-size:14px}
+  .pz-es{grid-template-columns:1fr 1fr}.pz-zs{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 16px;padding:0 16px}
+}
+@media (max-width:420px){.pz-2{grid-template-columns:minmax(0,1fr)}}
