@@ -75,7 +75,7 @@ python -m http.server 8765 --directory docs
 
 1. **Supabase**: crear un proyecto gratuito. En «SQL Editor», ejecutar `supabase/esquema.sql` y después
    `supabase/migrations/20261222090000_mis_subastas.sql`, `20261227145455_nombres_desde_supabase.sql` y
-   `20261227190000_pizarra.sql`.
+   `20261227172304_pizarra.sql`.
 2. En «Authentication → Sign In / Providers», desactivar «Allow new users to sign up».
 3. En «Authentication → Users → Add user», crear los usuarios con su email y contraseña («Auto Confirm User»).
    Salen solos en la ventana «Equipo» de la web, con la primera parte de su correo. El nombre se les pone en «Table Editor →
@@ -123,7 +123,7 @@ cuándo, cómo va (por hacer, en marcha, esperando o hecho) y una nota.
 - **Plan de precios** de una fase: precio de entrada, fecha de salida, cada cuántos días se cambia, cuánto baja (en % sobre el
   precio anterior o en euros) y precio mínimo. De ahí sale el calendario; no hay valores por defecto. Cuando llega una bajada la
   avisa hasta que se pulsa «Ya está cambiado». Al cambiar las cifras, el calendario vuelve a empezar.
-- **Quién puede qué** (`supabase/migrations/20261227190000_pizarra.sql`): crear y cambiar, `editores`; ver, ellos y las personas
+- **Quién puede qué** (`supabase/migrations/20261227172304_pizarra.sql`): crear y cambiar, `editores`; ver, ellos y las personas
   añadidas con «Quién la ve»; marcar cómo va un paso y escribir su nota, también quien lo tiene asignado. Al dar un paso a alguien
   que no la veía, pasa a verla, y la página lo avisa antes.
 - Una pizarra no se borra desde la web: se archiva. Fases y pasos sí se borran, sin vuelta atrás.
