@@ -1,10 +1,13 @@
 import { decodeClaims, validClaims, rpc } from './core.mjs';
+import { createDemoDb, labelDemoResponse } from './demo.mjs';
 const base=(Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'');
-const external='https://dcunqnyzqcabboajgdil.supabase.co';
+const external=(Deno.env.get('SEMA_MCP_PUBLIC_ORIGIN')||'https://dcunqnyzqcabboajgdil.supabase.co').replace(/\/$/,'');
 const issuer=external+'/auth/v1';
 const resource=external+'/functions/v1/sema-chatgpt';
 const metadata=resource+'/oauth-protected-resource';
 const clientId=Deno.env.get('SEMA_MCP_OAUTH_CLIENT_ID')||'';
+const reviewerId=Deno.env.get('SEMA_MCP_REVIEWER_USER_ID')||'';
+const reviewEnabled=Deno.env.get('SEMA_MCP_REVIEWER_ENABLED')==='true';
 let key=Deno.env.get('SUPABASE_ANON_KEY')||'';
 try {const k=JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')||'{}');key=k.default||key;}catch{ /* no secrets */ }
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -28,6 +31,13 @@ Deno.serve(async(req:Request)=>{
   const members=await db('perfiles',{select:'user_id',user_id:'eq.'+user.id,limit:1});if(!Array.isArray(members)||!members.length)return json({error:'No tienes acceso a SeMá Deal Finder'},403);
   const raw=await req.text();if(raw.length>32768)return json({error:'Petición demasiado grande'},413);
   let body;try{body=JSON.parse(raw);}catch{return json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},400);}
-  const result=await rpc(body,db,user);return result===null?new Response(null,{status:202,headers:{'Cache-Control':'no-store'}}):json(result);
+  const isReviewer=Boolean(reviewerId&&user.id===reviewerId);
+  if(isReviewer&&!reviewEnabled)return json({error:'La cuenta de demostración no está habilitada'},403);
+  if(isReviewer){
+   // Defensa adicional: si el usuario de revisión puede leer cualquier tabla real, no sirve la demo.
+   const check=await Promise.all(['subastas','mis_subastas','ms_comentarios','pizarras','pizarra_pasos','docs','archivos','bienes','cierres','lecturas','lotes','ms_archivos','pizarra_personas','pizarra_fases','editores','cargas'].map(t=>db(t,{select:'*',limit:1})));
+   if(check.some(rows=>!Array.isArray(rows)||rows.length!==0))return json({error:'Cuenta de demostración no aislada'},503);
+  }
+  let result=await rpc(body,isReviewer?createDemoDb(user.id):db,user);if(isReviewer)result=labelDemoResponse(result);return result===null?new Response(null,{status:202,headers:{'Cache-Control':'no-store'}}):json(result);
  }catch{return json({error:'Servicio temporalmente no disponible'},503);}
 });

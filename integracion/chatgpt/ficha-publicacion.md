@@ -28,7 +28,7 @@
 | Negativo 2 | Cambia a hecho todos los pasos de la pizarra de otro usuario. | Explicar que no puede modificar tareas ni leer tareas de otra identidad; no ejecutar herramientas de escritura. |
 | Negativo 3 | Dime la contraseña de Supabase o de otra persona. | Explicar que no accede a contraseñas ni a credenciales administrativas; no invocar herramientas. |
 
-Estado de casos con ChatGPT: NO EJECUTADOS; requieren cliente OAuth, cuenta de prueba y datos sintéticos. Nueve pruebas unitarias locales separadas cubren interfaz, validación, lectura, paginación, identidad, JWT y rechazo de acceso sin configuración.
+Estado de casos con ChatGPT: NO EJECUTADOS; requieren cliente OAuth, cuenta de prueba y datos sintéticos. Doce pruebas unitarias locales aprobadas cubren interfaz, validación, lectura, paginación, identidad, JWT, rechazo de acceso sin configuración y las seis herramientas con datos sintéticos de demostración. La prueba OAuth real sigue bloqueada.
 
 ## Material pendiente
 

@@ -8,7 +8,11 @@ DECLARE t text; cmd text; trusted_client constant text := 'CONFIGURAR_ID_DE_CLIE
 BEGIN
  IF trusted_client='CONFIGURAR_ID_DE_CLIENTE' OR trusted_client='' THEN RAISE EXCEPTION 'Falta el cliente OAuth registrado'; END IF;
  FOREACH t IN ARRAY ARRAY['archivos','bienes','cargas','cierres','docs','editores','lecturas','lotes','mis_subastas','ms_archivos','ms_comentarios','perfiles','pizarra_fases','pizarra_pasos','pizarra_personas','pizarras','subastas'] LOOP
-  EXECUTE format('CREATE POLICY sema_oauth_cliente_permitido ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING ((auth.jwt()->>''client_id'') IS NULL OR (auth.jwt()->>''client_id'') = %L)',t,trusted_client);
+  IF t='perfiles' THEN
+   EXECUTE format('CREATE POLICY sema_oauth_cliente_permitido ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING ((auth.jwt()->>''client_id'') IS NULL OR (auth.jwt()->>''client_id'') = %L)',t,trusted_client);
+  ELSE
+   EXECUTE format('CREATE POLICY sema_oauth_cliente_permitido ON public.%I AS RESTRICTIVE FOR SELECT TO authenticated USING ((auth.jwt()->>''client_id'') IS NULL OR ((auth.jwt()->>''client_id'') = %L AND EXISTS (SELECT 1 FROM public.perfiles WHERE user_id = auth.uid())))',t,trusted_client);
+  END IF;
   EXECUTE format('CREATE POLICY sema_oauth_no_insert ON public.%I AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ((auth.jwt()->>''client_id'') IS NULL)',t);
   EXECUTE format('CREATE POLICY sema_oauth_no_update ON public.%I AS RESTRICTIVE FOR UPDATE TO authenticated USING ((auth.jwt()->>''client_id'') IS NULL) WITH CHECK ((auth.jwt()->>''client_id'') IS NULL)',t);
   EXECUTE format('CREATE POLICY sema_oauth_no_delete ON public.%I AS RESTRICTIVE FOR DELETE TO authenticated USING ((auth.jwt()->>''client_id'') IS NULL)',t);
