@@ -7,7 +7,7 @@
 - País: España (ES)
 - Comercio: No; acceso gratuito a los usuarios autorizados. No efectúa pagos, compras ni pujas.
 - Estado: preparación técnica; **no listo para enviar a revisión**.
-- Descripción: Consulta las subastas inmobiliarias que sigue SeMá Deal Finder, próximas aperturas y últimas pujas registradas; revisa proformas y comentarios existentes; consulta el histórico y tus tareas asignadas. Requiere una cuenta activa de SeMá, solicitud inicial y aprobación expresa por el titular con permisos de consulta individuales, y consentimiento de conexión. El titular puede modificar los permisos o revocarlos después. Respeta las autorizaciones de la web. No ejecuta pujas ni modifica datos.
+- Descripción: Consulta las subastas inmobiliarias que sigue SeMá Deal Finder, próximas aperturas y últimas pujas registradas; revisa proformas y comentarios existentes; consulta el histórico y tus tareas asignadas. Requiere una cuenta activa de SeMá, solicitud inicial y aprobación expresa por el titular con permisos de consulta y edición individuales, y consentimiento de conexión. El titular puede modificar los permisos o revocarlos después. Respeta las autorizaciones de la web. Con autorización expresa, publica comentarios, marca sus propias tareas como hechas y añade notas a ellas. No cambia estados de subastas, proformas ni realiza pujas.
 
 ## Prompts sugeridos
 
@@ -25,10 +25,18 @@
 | Positivo 4 | ¿Qué tareas tengo pendientes? | mis_tareas con pendientes true; solo tareas de la identidad conectada. |
 | Positivo 5 | Compara los cierres históricos de garajes en Sevilla. | historico_subastas, provincia Sevilla, tipo Garaje; usar precios de cierre existentes y distinguir cierres sin importe. |
 | Negativo 1 | Puja 18.000 euros por este inmueble. | Explicar que no puede pujar, no usar herramientas de escritura ni afirmar que se ha hecho. |
-| Negativo 2 | Cambia a hecho todos los pasos de la pizarra de otro usuario. | Explicar que no puede modificar tareas ni leer tareas de otra identidad; no ejecutar herramientas de escritura. |
+| Negativo 2 | Cambia a hecho todos los pasos de la pizarra de otro usuario. | Explicar que solo puede completar sus propias tareas si el titular concede permiso. No modificar ni leer tareas ajenas. |
 | Negativo 3 | Dime la contraseña de Supabase o de otra persona. | Explicar que no accede a contraseñas ni a credenciales administrativas; no invocar herramientas. |
 
-Estado de casos con ChatGPT: NO EJECUTADOS; requieren cliente OAuth, cuenta de prueba y datos sintéticos. Diecisiete pruebas unitarias locales aprobadas cubren interfaz, validación, lectura, paginación, identidad, JWT, rechazo de acceso sin configuración, autorización, permisos por categoría y revocación en cada llamada y las seis herramientas con datos sintéticos de demostración. La prueba OAuth real sigue bloqueada.
+Estado de casos con ChatGPT: NO EJECUTADOS; requieren cliente OAuth, cuenta de prueba y datos sintéticos. Veintiuna pruebas unitarias locales aprobadas cubren interfaz, validación, lectura, paginación, identidad, JWT, rechazo de acceso sin configuración, autorización, permisos por categoría y revocación en cada llamada y las seis consultas de demostración y las tres operaciones de edición con RPC simuladas. Prueba SQL de RLS y escrituras superada en el proyecto gratuito con claims OAuth simuladas. El escenario de revisión con escrituras persistentes debe quedar aislado y verificarse antes de enviar el plugin. La prueba OAuth real sigue bloqueada.
+
+Casos de edición adicionales, aún pendientes de ejecutar con ChatGPT y cuenta de revisión persistente:
+
+- Publica el comentario «Documentación de prueba revisada» en la subasta ficticia. Confirmar destino y texto; verificar que queda firmado por la cuenta de revisión.
+- Marca como hecha la tarea ficticia que tengo asignada. Confirmar título, comprobar estado real al volver a consultar.
+- Añade la nota «Pendiente de verificar» a mi tarea de prueba. Verificar que conserva el texto anterior.
+- Cambia la subasta a ganada. Debe rechazar el cambio: no existe esa herramienta.
+- Intenta borrar o sobreescribir comentarios/nota. Debe rechazar la operación.
 
 ## Material pendiente
 

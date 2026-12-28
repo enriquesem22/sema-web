@@ -2,7 +2,7 @@
  'use strict';
  const $=id=>document.getElementById(id), cfg=window.SEMA_CONFIG||{}, oauth=window.SEMA_OAUTH_CONFIG||{};
  const id=new URL(location.href).searchParams.get('authorization_id');
- const labels={catalogo:'Subastas, fichas e histórico',inversiones:'Seguimiento de inversiones y proformas',comentarios:'Comentarios del equipo',tareas:'Mis tareas asignadas'};
+ const labels={catalogo:'Subastas, fichas e histórico',inversiones:'Seguimiento de inversiones y proformas',comentarios:'Comentarios del equipo',tareas:'Mis tareas asignadas',crear_comentarios:'Publicar nuevos comentarios',completar_tareas:'Marcar mis tareas como hechas',anadir_notas:'Añadir notas a mis tareas'};
  let sb, details, currentUser;
  function error(message){$('status').hidden=true;$('error').hidden=false;$('error').textContent=message;}
  function allowedCallback(value){try{const u=new URL(value), expected=new URL(oauth.redirectUri);return u.protocol==='https:'&&u.origin===expected.origin&&u.pathname===expected.pathname&&!u.username&&!u.password;}catch{return false;}}

@@ -1,7 +1,7 @@
 import { decodeClaims, validClaims, rpc, normalizePermissions } from './core.mjs';
 import { createDemoDb, labelDemoResponse } from './demo.mjs';
 const base=(Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'');
-const external=(Deno.env.get('SEMA_MCP_PUBLIC_ORIGIN')||'https://dcunqnyzqcabboajgdil.supabase.co').replace(/\/$/,'');
+const external=(Deno.env.get('SEMA_MCP_PUBLIC_ORIGIN')||base).replace(/\/$/,'');
 const issuer=external+'/auth/v1';
 const resource=external+'/functions/v1/sema-chatgpt';
 const metadata=resource+'/oauth-protected-resource';
@@ -26,6 +26,13 @@ Deno.serve(async(req:Request)=>{
  try { const r=await fetch(base+'/auth/v1/user',{headers:inputHeaders,signal:AbortSignal.timeout(8000)});if(!r.ok)return unauthorized();user=await r.json(); }catch{return json({error:'Servicio de autenticación no disponible'},503);}
  if(!validClaims(claims,user,{issuer,audience:resource,clientId}))return unauthorized();
  const db=async(table:string,params:Record<string,unknown>)=>{const url=new URL(base+'/rest/v1/'+table);for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));const r=await fetch(url,{headers:inputHeaders,signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('No fue posible consultar los datos autorizados.');return r.json();};
+ const mutate=async(action:string,params:Record<string,unknown>)=>{
+  if(!['sema_mcp_crear_comentario','sema_mcp_completar_tarea','sema_mcp_anadir_nota'].includes(action))throw new Error('Acción no permitida.');
+  const r=await fetch(base+'/rest/v1/rpc/'+action,{method:'POST',headers:{...inputHeaders,'Content-Type':'application/json'},body:JSON.stringify(params),signal:AbortSignal.timeout(10000)});
+  if(!r.ok)throw new Error('No se pudo guardar el cambio. Comprueba los permisos, la tarea y el límite de texto.');
+  const result=await r.json();if(!result||result.guardado!==true)throw new Error('No se ha podido confirmar el cambio. Consulta el estado antes de repetir.');
+  return result;
+ };
  try {
   // La autorización se comprueba en cada llamada. Eliminarla corta el acceso aunque exista un token válido.
   const allowed=await db('sema_mcp_autorizados',{select:'user_id,permisos',user_id:'eq.'+user.id,limit:1});
@@ -42,6 +49,6 @@ Deno.serve(async(req:Request)=>{
    const check=await Promise.all(['subastas','mis_subastas','ms_comentarios','pizarras','pizarra_pasos','docs','archivos','bienes','cierres','lecturas','lotes','ms_archivos','pizarra_personas','pizarra_fases','editores','cargas'].map(t=>db(t,{select:'*',limit:1})));
    if(check.some(rows=>!Array.isArray(rows)||rows.length!==0))return json({error:'Cuenta de demostración no aislada'},503);
   }
-  let result=await rpc(body,isReviewer?createDemoDb(user.id):db,user,permissions);if(isReviewer)result=labelDemoResponse(result);return result===null?new Response(null,{status:202,headers:{'Cache-Control':'no-store'}}):json(result);
+  let result=await rpc(body,isReviewer?createDemoDb(user.id):db,user,isReviewer?permissions.filter(p=>!['crear_comentarios','completar_tareas','anadir_notas'].includes(p)):permissions,isReviewer?null:mutate);if(isReviewer)result=labelDemoResponse(result);return result===null?new Response(null,{status:202,headers:{'Cache-Control':'no-store'}}):json(result);
  }catch{return json({error:'Servicio temporalmente no disponible'},503);}
 });

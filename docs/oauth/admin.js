@@ -1,7 +1,8 @@
 (() => {
  'use strict';
  const $=id=>document.getElementById(id), cfg=window.SEMA_CONFIG||{};
- const labels={catalogo:'Subastas, fichas e histórico',inversiones:'Seguimiento de inversiones y proformas',comentarios:'Comentarios del equipo',tareas:'Tareas asignadas a su cuenta'};
+ const labels={catalogo:'Subastas, fichas e histórico',inversiones:'Seguimiento de inversiones y proformas',comentarios:'Comentarios del equipo',tareas:'Tareas asignadas a su cuenta',crear_comentarios:'Publicar nuevos comentarios',completar_tareas:'Marcar sus tareas como hechas',anadir_notas:'Añadir notas a sus tareas'};
+ const dependencies={crear_comentarios:'comentarios',completar_tareas:'tareas',anadir_notas:'tareas'};
  const states={pendiente:'Pendiente de aprobación',aprobada:'Acceso aprobado',rechazada:'Solicitud rechazada',revocada:'Acceso retirado'};
  let sb,adminActive=false,rendering=false;
  const error=message=>{$('status').hidden=true;$('error').hidden=false;$('error').textContent=message;};
@@ -28,7 +29,11 @@
     const chosen=new Set(scopes.get(r.user_id)||[]),checks=[];
     const approve=document.createElement('button'),reject=document.createElement('button');
     approve.type=reject.type='button';approve.textContent=r.estado==='aprobada'?'Guardar permisos':'Aprobar acceso';reject.textContent=r.estado==='aprobada'?'Retirar acceso':'Rechazar';reject.className='secondary';
-    const change=()=>approve.disabled=!checks.some(c=>c.checked);
+    const change=(e)=>{
+     if(e?.target.checked&&dependencies[e.target.value]){const parent=checks.find(c=>c.value===dependencies[e.target.value]);if(parent)parent.checked=true;}
+     if(e&&!e.target.checked){checks.filter(c=>dependencies[c.value]===e.target.value).forEach(c=>c.checked=false);}
+     approve.disabled=!checks.some(c=>c.checked);
+    };
     for(const [key,name] of Object.entries(labels)){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.value=key;input.checked=chosen.has(key);input.addEventListener('change',change);label.append(input,document.createTextNode(name));choices.append(label);checks.push(input);}
     change();
     async function decide(decision){

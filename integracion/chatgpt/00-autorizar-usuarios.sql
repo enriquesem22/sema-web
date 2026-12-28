@@ -13,7 +13,7 @@ GRANT EXECUTE ON FUNCTION public.sema_mcp_es_admin() TO authenticated;
 -- Las categorías se aplican tanto en las herramientas MCP como en las políticas de las tablas.
 CREATE TABLE public.sema_mcp_autorizados (
  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
- permisos text[] NOT NULL CHECK (cardinality(permisos)>0 AND cardinality(permisos)<=4 AND array_position(permisos,NULL) IS NULL AND permisos <@ ARRAY['catalogo','inversiones','comentarios','tareas']::text[]),
+ permisos text[] NOT NULL CHECK (cardinality(permisos)>0 AND cardinality(permisos)<=7 AND array_position(permisos,NULL) IS NULL AND permisos <@ ARRAY['catalogo','inversiones','comentarios','tareas','crear_comentarios','completar_tareas','anadir_notas']::text[] AND (NOT ('crear_comentarios'=ANY(permisos)) OR 'comentarios'=ANY(permisos)) AND (NOT (permisos && ARRAY['completar_tareas','anadir_notas']::text[]) OR 'tareas'=ANY(permisos))),
  autorizado_por uuid NOT NULL REFERENCES auth.users(id) DEFAULT auth.uid(),
  autorizado_en timestamptz NOT NULL DEFAULT now()
 );
@@ -58,7 +58,8 @@ BEGIN
  PERFORM 1 FROM public.sema_mcp_solicitudes WHERE user_id=p_usuario FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'No existe la solicitud'; END IF;
  IF p_decision='aprobada' THEN
-  IF p_permisos IS NULL OR cardinality(p_permisos)=0 OR array_position(p_permisos,NULL) IS NOT NULL OR NOT (p_permisos <@ ARRAY['catalogo','inversiones','comentarios','tareas']::text[]) THEN RAISE EXCEPTION 'Selecciona permisos válidos'; END IF;
+  IF p_permisos IS NULL OR cardinality(p_permisos)=0 OR array_position(p_permisos,NULL) IS NOT NULL OR NOT (p_permisos <@ ARRAY['catalogo','inversiones','comentarios','tareas','crear_comentarios','completar_tareas','anadir_notas']::text[]) THEN RAISE EXCEPTION 'Selecciona permisos válidos'; END IF;
+  IF ('crear_comentarios'=ANY(p_permisos) AND NOT ('comentarios'=ANY(p_permisos))) OR (p_permisos && ARRAY['completar_tareas','anadir_notas']::text[] AND NOT ('tareas'=ANY(p_permisos))) THEN RAISE EXCEPTION 'Los permisos de edición necesitan el permiso de consulta correspondiente'; END IF;
   INSERT INTO public.sema_mcp_autorizados(user_id,permisos) VALUES (p_usuario,p_permisos)
    ON CONFLICT (user_id) DO UPDATE SET permisos=excluded.permisos;
  ELSIF p_decision IN ('rechazada','revocada') THEN
