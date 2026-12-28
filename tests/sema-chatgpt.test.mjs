@@ -25,3 +25,19 @@ import {createDemoDb,labelDemoResponse} from '../supabase/functions/sema-chatgpt
 test('la cuenta de revisión usa únicamente las subastas sintéticas y los filtros correctos',async()=>{const db=createDemoDb(user.id);const r=await callTool(db,user,'buscar_subastas',{estado:'proximas',provincia:'Sevilla',tipo:'Garaje'});assert.equal(r.resultados.length,1);assert.equal(r.resultados[0].sub,'SUB-JA-2026-TEST1');assert.equal(r.resultados[0].fecha_conclusion,null);assert.equal((await callTool(db,user,'buscar_subastas',{provincia:'Barcelona'})).resultados.length,0);});
 test('proformas, comentarios y tareas de la demo son aislados',async()=>{const db=createDemoDb(user.id);const r=await callTool(db,user,'mis_pujas',{});assert.equal(r.resultados.length,1);const c=await callTool(db,user,'comentarios_subasta',{id:'SUB-JA-2026-TEST1--0'});assert.equal(c.resultados.length,1);const tareas=await callTool(db,user,'mis_tareas',{});assert.equal(tareas.resultados.length,1);assert.equal((await callTool(db,{id:'other'},'mis_tareas',{})).resultados.length,0);});
 test('la respuesta de revisión está marcada como ficticia y no contiene enlaces a fichas reales',async()=>{const result=await rpc({jsonrpc:'2.0',id:10,method:'tools/call',params:{name:'detalle_subasta',arguments:{sub:'SUB-JA-2026-TEST1'}}},createDemoDb(user.id),user);const labelled=JSON.parse(labelDemoResponse(result).result.content[0].text);assert.equal(labelled.entorno_demostracion,true);assert.ok(!JSON.stringify(labelled).includes('github.io/sema-web'));assert.equal(labelled.bienes.length,1);});
+
+test('una sesión OAuth válida no basta: lista vacía, autorización y revocación en cada llamada',async()=>{
+ let handler,allowed=false,authCalls=0,dbCalls=[];const previousFetch=globalThis.fetch;
+ const endpoint='https://test.local/functions/v1/sema-chatgpt',issuer='https://test.local/auth/v1';
+ globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://test.local',SUPABASE_ANON_KEY:'test-public-key',SEMA_MCP_PUBLIC_ORIGIN:'https://test.local',SEMA_MCP_OAUTH_CLIENT_ID:'client'}[k])},serve:f=>{handler=f;}};
+ const claims={sub:user.id,iss:issuer,aud:endpoint,role:'authenticated',client_id:'client',exp:Math.floor(Date.now()/1000)+3600};
+ const jwt='header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.signature';
+ globalThis.fetch=async(url)=>{const u=new URL(String(url));if(u.pathname==='/auth/v1/user'){authCalls++;return Response.json(user);}if(u.pathname.endsWith('/sema_mcp_autorizados')){dbCalls.push('allowlist');assert.equal(u.searchParams.get('user_id'),'eq.'+user.id);return Response.json(allowed?[{user_id:user.id}]:[]);}if(u.pathname.endsWith('/perfiles')){dbCalls.push('profiles');return Response.json([{user_id:user.id}]);}throw Error('unexpected path');};
+ try{
+  await import('../supabase/functions/sema-chatgpt/index.ts?allowlist-test');
+  const post=()=>handler(new Request(endpoint,{method:'POST',headers:{Authorization:'Bearer '+jwt},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})}));
+  assert.equal((await post()).status,403);assert.deepEqual(dbCalls,['allowlist']);
+  allowed=true;const ok=await post();assert.equal(ok.status,200);assert.equal((await ok.json()).result.tools.length,6);
+  allowed=false;assert.equal((await post()).status,403);assert.equal(authCalls,3);assert.deepEqual(dbCalls,['allowlist','allowlist','profiles','allowlist']);
+ }finally{globalThis.fetch=previousFetch;delete globalThis.Deno;}
+});

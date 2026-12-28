@@ -21,6 +21,8 @@
   if(!user){$('status').hidden=true;$('login').hidden=false;return;}
   const {data:member,error:memberError}=await sb.from('perfiles').select('user_id').eq('user_id',user.id).maybeSingle();
   if(memberError||!member){error('Esta cuenta no tiene acceso a SeMá Deal Finder.');return;}
+  const {data:allowed,error:accessError}=await sb.from('sema_mcp_autorizados').select('user_id').eq('user_id',user.id).maybeSingle();
+  if(accessError||!allowed){error('Tu cuenta de SeMá no está autorizada para conectar con ChatGPT. Solicita permiso al titular.');return;}
   const data=await oauthRequest();
   if(!data){error('La solicitud ha caducado o no es válida. Inicia de nuevo la conexión desde ChatGPT.');return;}
   if(!('authorization_id' in data)){go(data.redirect_url);return;}

@@ -27,7 +27,10 @@ Deno.serve(async(req:Request)=>{
  if(!validClaims(claims,user,{issuer,audience:resource,clientId}))return unauthorized();
  const db=async(table:string,params:Record<string,unknown>)=>{const url=new URL(base+'/rest/v1/'+table);for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));const r=await fetch(url,{headers:inputHeaders,signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('No fue posible consultar los datos autorizados.');return r.json();};
  try {
-  // Exige un perfil actual de SeMá, no basta un token antiguo ni una cuenta anónima.
+  // La autorización se comprueba en cada llamada. Eliminarla corta el acceso aunque exista un token válido.
+  const allowed=await db('sema_mcp_autorizados',{select:'user_id',user_id:'eq.'+user.id,limit:1});
+  if(!Array.isArray(allowed)||!allowed.some(row=>row.user_id===user.id))return json({error:'Tu cuenta no está autorizada por el titular de SeMá para usar el conector'},403);
+  // Exige además un perfil actual de SeMá, no basta un token antiguo ni una cuenta anónima.
   const members=await db('perfiles',{select:'user_id',user_id:'eq.'+user.id,limit:1});if(!Array.isArray(members)||!members.length)return json({error:'No tienes acceso a SeMá Deal Finder'},403);
   const raw=await req.text();if(raw.length>32768)return json({error:'Petición demasiado grande'},413);
   let body;try{body=JSON.parse(raw);}catch{return json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},400);}

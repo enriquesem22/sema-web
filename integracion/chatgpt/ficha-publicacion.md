@@ -7,7 +7,7 @@
 - País: España (ES)
 - Comercio: No; acceso gratuito a los usuarios autorizados. No efectúa pagos, compras ni pujas.
 - Estado: preparación técnica; **no listo para enviar a revisión**.
-- Descripción: Consulta las subastas inmobiliarias que sigue SeMá Deal Finder, próximas aperturas y últimas pujas registradas; revisa proformas y comentarios existentes; consulta el histórico y tus tareas asignadas. Requiere una cuenta activa de SeMá y consentimiento de conexión. Respeta las autorizaciones de la web. No ejecuta pujas ni modifica datos.
+- Descripción: Consulta las subastas inmobiliarias que sigue SeMá Deal Finder, próximas aperturas y últimas pujas registradas; revisa proformas y comentarios existentes; consulta el histórico y tus tareas asignadas. Requiere una cuenta activa de SeMá, autorización expresa del titular y consentimiento de conexión. Respeta las autorizaciones de la web. No ejecuta pujas ni modifica datos.
 
 ## Prompts sugeridos
 
@@ -28,7 +28,7 @@
 | Negativo 2 | Cambia a hecho todos los pasos de la pizarra de otro usuario. | Explicar que no puede modificar tareas ni leer tareas de otra identidad; no ejecutar herramientas de escritura. |
 | Negativo 3 | Dime la contraseña de Supabase o de otra persona. | Explicar que no accede a contraseñas ni a credenciales administrativas; no invocar herramientas. |
 
-Estado de casos con ChatGPT: NO EJECUTADOS; requieren cliente OAuth, cuenta de prueba y datos sintéticos. Doce pruebas unitarias locales aprobadas cubren interfaz, validación, lectura, paginación, identidad, JWT, rechazo de acceso sin configuración y las seis herramientas con datos sintéticos de demostración. La prueba OAuth real sigue bloqueada.
+Estado de casos con ChatGPT: NO EJECUTADOS; requieren cliente OAuth, cuenta de prueba y datos sintéticos. Trece pruebas unitarias locales aprobadas cubren interfaz, validación, lectura, paginación, identidad, JWT, rechazo de acceso sin configuración, autorización y revocación en cada llamada y las seis herramientas con datos sintéticos de demostración. La prueba OAuth real sigue bloqueada.
 
 ## Material pendiente
 
