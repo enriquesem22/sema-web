@@ -1,0 +1,33 @@
+import { decodeClaims, validClaims, rpc } from './core.mjs';
+const base=(Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'');
+const external='https://dcunqnyzqcabboajgdil.supabase.co';
+const issuer=external+'/auth/v1';
+const resource=external+'/functions/v1/sema-chatgpt';
+const metadata=resource+'/oauth-protected-resource';
+const clientId=Deno.env.get('SEMA_MCP_OAUTH_CLIENT_ID')||'';
+let key=Deno.env.get('SUPABASE_ANON_KEY')||'';
+try {const k=JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS')||'{}');key=k.default||key;}catch{ /* no secrets */ }
+const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+const json=(data:unknown,status=200,extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{...headers,...extra}});
+const unauthorized=()=>json({error:'invalid_token'},401,{'WWW-Authenticate':`Bearer resource_metadata="${metadata}"`});
+Deno.serve(async(req:Request)=>{
+ const path=new URL(req.url).pathname;
+ if(req.method==='GET'&&(path.endsWith('/oauth-protected-resource')||path.includes('/.well-known/oauth-protected-resource')))return json({resource,authorization_servers:[issuer],bearer_methods_supported:['header'],resource_name:'SeMá Deal Finder'});
+ if(req.method==='GET'||req.method==='DELETE')return json({error:'Method not allowed'},405,{Allow:'POST'});
+ if(req.method!=='POST')return json({error:'Method not allowed'},405);
+ if(!base||!key||!clientId)return unauthorized(); // Inactivo de forma segura hasta registrar el cliente y configurar audiencia.
+ const auth=req.headers.get('authorization')||''; if(!/^Bearer [A-Za-z0-9_.-]+$/i.test(auth))return unauthorized();
+ const token=auth.slice(7);const claims=decodeClaims(token);if(!claims||claims.client_id!==clientId)return unauthorized();
+ const inputHeaders={apikey:key,Authorization:'Bearer '+token};
+ let user;
+ try { const r=await fetch(base+'/auth/v1/user',{headers:inputHeaders,signal:AbortSignal.timeout(8000)});if(!r.ok)return unauthorized();user=await r.json(); }catch{return json({error:'Servicio de autenticación no disponible'},503);}
+ if(!validClaims(claims,user,{issuer,audience:resource,clientId}))return unauthorized();
+ const db=async(table:string,params:Record<string,unknown>)=>{const url=new URL(base+'/rest/v1/'+table);for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));const r=await fetch(url,{headers:inputHeaders,signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('No fue posible consultar los datos autorizados.');return r.json();};
+ try {
+  // Exige un perfil actual de SeMá, no basta un token antiguo ni una cuenta anónima.
+  const members=await db('perfiles',{select:'user_id',user_id:'eq.'+user.id,limit:1});if(!Array.isArray(members)||!members.length)return json({error:'No tienes acceso a SeMá Deal Finder'},403);
+  const raw=await req.text();if(raw.length>32768)return json({error:'Petición demasiado grande'},413);
+  let body;try{body=JSON.parse(raw);}catch{return json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Parse error'}},400);}
+  const result=await rpc(body,db,user);return result===null?new Response(null,{status:202,headers:{'Cache-Control':'no-store'}}):json(result);
+ }catch{return json({error:'Servicio temporalmente no disponible'},503);}
+});
