@@ -113,6 +113,9 @@ escribe algo en ella o se pulsa «Guardar en Mis pujas».
 - Puja máxima recomendada: la más alta con la que se cumplen los objetivos puestos en la proforma (rentabilidad si se vende,
   rentabilidad neta anual si se alquila; con los dos, manda el más exigente), menos el margen de seguridad. Sale solo de las
   cifras escritas: no hay valores por defecto, y avisa de los conceptos sin rellenar.
+- ITP: se escribe el tipo que se aplica, en %. El importe sale de la puja prevista, y la puja máxima ya descuenta el suyo. Uno que se
+  guardó en euros pasa, al pulsar su «€», al % que representa sobre la puja; en % ya no se puede volver a euros. No se compara con el
+  valor de referencia del Catastro: si es mayor que la puja, el impuesto se paga sobre él y sale más alto que aquí.
 - Última puja registrada: «Puja más alta» de la descarga con la sesión del BOE, con su fecha. La ficha pública no trae el
   importe; solo se usa si no hay descarga, o si es más reciente y la descarga no tenía importe. No es en tiempo real.
 - Panel de arriba: subastas a punto de pujar o pujando; dejan de contar 24 h después del cierre (la prórroga máxima).
