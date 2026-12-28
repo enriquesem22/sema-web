@@ -1,4 +1,4 @@
-import { decodeClaims, validClaims, rpc } from './core.mjs';
+import { decodeClaims, validClaims, rpc, normalizePermissions } from './core.mjs';
 import { createDemoDb, labelDemoResponse } from './demo.mjs';
 const base=(Deno.env.get('SUPABASE_URL')||'').replace(/\/$/,'');
 const external=(Deno.env.get('SEMA_MCP_PUBLIC_ORIGIN')||'https://dcunqnyzqcabboajgdil.supabase.co').replace(/\/$/,'');
@@ -28,8 +28,9 @@ Deno.serve(async(req:Request)=>{
  const db=async(table:string,params:Record<string,unknown>)=>{const url=new URL(base+'/rest/v1/'+table);for(const [k,v] of Object.entries(params))url.searchParams.set(k,String(v));const r=await fetch(url,{headers:inputHeaders,signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('No fue posible consultar los datos autorizados.');return r.json();};
  try {
   // La autorización se comprueba en cada llamada. Eliminarla corta el acceso aunque exista un token válido.
-  const allowed=await db('sema_mcp_autorizados',{select:'user_id',user_id:'eq.'+user.id,limit:1});
-  if(!Array.isArray(allowed)||!allowed.some(row=>row.user_id===user.id))return json({error:'Tu cuenta no está autorizada por el titular de SeMá para usar el conector'},403);
+  const allowed=await db('sema_mcp_autorizados',{select:'user_id,permisos',user_id:'eq.'+user.id,limit:1});
+  const permissions=normalizePermissions(Array.isArray(allowed)?allowed.find(row=>row.user_id===user.id)?.permisos:null);
+  if(!permissions.length)return json({error:'Tu cuenta no está autorizada por el titular de SeMá para usar el conector'},403);
   // Exige además un perfil actual de SeMá, no basta un token antiguo ni una cuenta anónima.
   const members=await db('perfiles',{select:'user_id',user_id:'eq.'+user.id,limit:1});if(!Array.isArray(members)||!members.length)return json({error:'No tienes acceso a SeMá Deal Finder'},403);
   const raw=await req.text();if(raw.length>32768)return json({error:'Petición demasiado grande'},413);
@@ -41,6 +42,6 @@ Deno.serve(async(req:Request)=>{
    const check=await Promise.all(['subastas','mis_subastas','ms_comentarios','pizarras','pizarra_pasos','docs','archivos','bienes','cierres','lecturas','lotes','ms_archivos','pizarra_personas','pizarra_fases','editores','cargas'].map(t=>db(t,{select:'*',limit:1})));
    if(check.some(rows=>!Array.isArray(rows)||rows.length!==0))return json({error:'Cuenta de demostración no aislada'},503);
   }
-  let result=await rpc(body,isReviewer?createDemoDb(user.id):db,user);if(isReviewer)result=labelDemoResponse(result);return result===null?new Response(null,{status:202,headers:{'Cache-Control':'no-store'}}):json(result);
+  let result=await rpc(body,isReviewer?createDemoDb(user.id):db,user,permissions);if(isReviewer)result=labelDemoResponse(result);return result===null?new Response(null,{status:202,headers:{'Cache-Control':'no-store'}}):json(result);
  }catch{return json({error:'Servicio temporalmente no disponible'},503);}
 });

@@ -4,6 +4,10 @@ const nullable = (s) => s == null || s === '';
 const sqlFilterText = (s) => typeof s === 'string' && /^[\p{L}\p{M}\p{N} .'-]{1,80}$/u.test(s);
 const subPattern = /^SUB-[A-Z0-9]{2,8}-\d{4}-[A-Z0-9]+$/;
 const viewFields = 'id,sub,lote,situacion,fecha_inicio,fecha_conclusion,valor_subasta,tasacion,deposito,puja_minima,cantidad_reclamada,tipos,direccion,direccion_dudosa,municipio,provincia,ocupacion,cargas,cargas_texto,pujas,pujas_leidas,ultima_puja,ultima_puja_leida,n_revision,n_descartados,mi_subasta,url_ficha';
+export const ALL_PERMISSIONS=Object.freeze(['catalogo','inversiones','comentarios','tareas']);
+const scopeByTool=Object.freeze({buscar_subastas:'catalogo',detalle_subasta:'catalogo',historico_subastas:'catalogo',mis_pujas:'inversiones',comentarios_subasta:'comentarios',mis_tareas:'tareas'});
+export const normalizePermissions=value=>Array.isArray(value)?[...new Set(value.filter(x=>ALL_PERMISSIONS.includes(x)))]:[];
+export const toolsFor=perms=>TOOLS.filter(t=>normalizePermissions(perms).includes(scopeByTool[t.name]));
 const readOnly = {readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 const schema = (properties, required=[]) => ({type:'object',properties,required,additionalProperties:false});
 const str = (description,maxLength=80) => ({type:'string',description,maxLength});
@@ -35,13 +39,17 @@ function filters(a){const q={}; if(a.provincia)q.provincia='ilike.'+a.provincia;
 const page = (a) => ({limit:(a.limit||20)+1,offset:a.offset||0});
 const listing = (rows,a) => ({resultados:rows.slice(0,a.limit||20).map(link),siguiente_offset:rows.length>(a.limit||20)?(a.offset||0)+(a.limit||20):null});
 const link = (r) => ({...r,...(r.sub?{url_sema:WEB+'#ficha-'+encodeURIComponent(r.sub)}:{})});
-export async function callTool(db,user,name,args={}){
- const def=TOOLS.find(t=>t.name===name); if(!def)throw new Error('Herramienta no disponible.'); validate(def,args);
+export async function callTool(db,user,name,args={},permissions=[]){
+ const scopes=normalizePermissions(permissions);
+ const def=toolsFor(scopes).find(t=>t.name===name); if(!def)throw new Error('Herramienta no disponible: no tienes permiso concedido por el titular.'); validate(def,args);
  const a=args;
+ const hasInvestment=scopes.includes('inversiones');
+ const permittedViewFields=hasInvestment?viewFields:viewFields.split(',').filter(x=>!['n_revision','n_descartados','mi_subasta'].includes(x)).join(',');
  switch(name){
  case 'buscar_subastas': {
+   if(a.estado==='revision'&&!hasInvestment)throw new Error('El titular no te ha concedido acceso al seguimiento de inversiones.');
    const view=a.estado==='revision'?'vista_en_revision':'vista_activas';
-   const q={select:viewFields,...filters(a),...page(a),order:'fecha_conclusion.asc.nullslast,id.asc'};
+   const q={select:permittedViewFields,...filters(a),...page(a),order:'fecha_conclusion.asc.nullslast,id.asc'};
    if(a.estado==='proximas')q.situacion='eq.Próxima apertura';
    else if(a.estado!=='revision')q.situacion='in.("Celebrándose","Próxima apertura")';
    if(a.valor_max!==undefined)q.valor_subasta='lte.'+a.valor_max;
@@ -50,7 +58,7 @@ export async function callTool(db,user,name,args={}){
  case 'detalle_subasta': {
    const q={sub:'eq.'+a.sub};
    const [lotes,bienes,archivos]=await Promise.all([
-     db('vista_lotes',{...q,select:viewFields+',resultado,precio_cierre,resultado_fecha',limit:50,order:'id.asc'}),
+     db('vista_lotes',{...q,select:permittedViewFields+',resultado,precio_cierre,resultado_fecha',limit:50,order:'id.asc'}),
      db('bienes',{...q,select:'id,lote_id,subtipo,descripcion,direccion,municipio,provincia,ocupacion,ocupacion_texto,vivienda_habitual,visitable,cargas,cargas_texto,inscripcion_registral,ref_catastral,direccion_comprobacion,url_catastro',vigente:'eq.true',limit:50,order:'id.asc'}),
      db('archivos',{...q,select:'lote,tipo,nombre,leido',limit:50,order:'id.asc'})]);
    return {sub:a.sub,lotes:lotes.map(link),bienes,documentos_disponibles:archivos,nota:'Datos de SeMá; una lista sin documentos no significa inexistencia de cargas. Máximo 50 filas por categoría. Abre la ficha en la web para leer los archivos.',url_sema:WEB+'#ficha-'+encodeURIComponent(a.sub)};
@@ -69,7 +77,7 @@ export function validClaims(claims,user,{issuer,audience,clientId}){
  return Boolean(user?.id&&claims?.sub===user.id&&claims.iss===issuer&&claims.role==='authenticated'&&claims.is_anonymous!==true&&Number.isFinite(claims.exp)&&claims.exp>Math.floor(Date.now()/1000)&&typeof clientId==='string'&&clientId!==''&&claims.client_id===clientId&&(claims.aud===audience||(Array.isArray(claims.aud)&&claims.aud.includes(audience))));
 }
 export const VERSIONS=['2026-07-28','2025-11-25','2025-06-18','2025-03-26'];
-export async function rpc(body,db,user){
+export async function rpc(body,db,user,permissions=[]){
  if(!body||typeof body!=='object'||Array.isArray(body)||body.jsonrpc!=='2.0'||typeof body.method!=='string')return {jsonrpc:'2.0',id:body?.id??null,error:{code:-32600,message:'Invalid request'}};
  if(!Object.hasOwn(body,'id'))return null;
  const base={jsonrpc:'2.0',id:body.id};let result;
@@ -77,8 +85,8 @@ export async function rpc(body,db,user){
  case 'initialize':result={protocolVersion:VERSIONS.includes(body.params?.protocolVersion)?body.params.protocolVersion:'2025-11-25',capabilities:{tools:{listChanged:false}},serverInfo:{name:'sema-deal-finder',version:'0.1.0'}};break;
  case 'server/discover':result={supportedVersions:VERSIONS,capabilities:{tools:{}}};break;
  case 'ping':result={};break;
- case 'tools/list':result={tools:TOOLS};break;
- case 'tools/call':try{let data=await callTool(db,user,body.params?.name,body.params?.arguments??{});const serialized=JSON.stringify(data);if(serialized.length>150000)throw new Error('Demasiados datos; reduce el límite o consulta un lote concreto.');result={content:[{type:'text',text:serialized}]};}catch(e){result={isError:true,content:[{type:'text',text:String(e.message||'Error de consulta').slice(0,200)}]};}break;
+ case 'tools/list':result={tools:toolsFor(permissions)};break;
+ case 'tools/call':try{let data=await callTool(db,user,body.params?.name,body.params?.arguments??{},permissions);const serialized=JSON.stringify(data);if(serialized.length>150000)throw new Error('Demasiados datos; reduce el límite o consulta un lote concreto.');result={content:[{type:'text',text:serialized}]};}catch(e){result={isError:true,content:[{type:'text',text:String(e.message||'Error de consulta').slice(0,200)}]};}break;
  default:return {...base,error:{code:-32601,message:'Method not found'}};
  }
  return {...base,result};

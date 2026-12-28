@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {TOOLS,callTool,validClaims,decodeClaims,rpc} from '../supabase/functions/sema-chatgpt/core.mjs';
+import {TOOLS,callTool as scopedCallTool,validClaims,decodeClaims,rpc as scopedRpc,ALL_PERMISSIONS,toolsFor,normalizePermissions} from '../supabase/functions/sema-chatgpt/core.mjs';
+const callTool=(db,user,name,args={})=>scopedCallTool(db,user,name,args,ALL_PERMISSIONS);
+const rpc=(body,db,user)=>scopedRpc(body,db,user,ALL_PERMISSIONS);
 const user={id:'11111111-1111-1111-1111-111111111111'};
 const makeDb=(rows=[])=>{const queries=[];return {queries,db:async(t,p)=>{queries.push({t,p});return rows}}};
 test('la interfaz contiene únicamente herramientas de lectura',()=>{assert.equal(TOOLS.length,6);assert.ok(TOOLS.every(t=>t.annotations.readOnlyHint&&t.annotations.destructiveHint===false&&t.inputSchema.additionalProperties===false));});
@@ -27,17 +29,44 @@ test('proformas, comentarios y tareas de la demo son aislados',async()=>{const d
 test('la respuesta de revisión está marcada como ficticia y no contiene enlaces a fichas reales',async()=>{const result=await rpc({jsonrpc:'2.0',id:10,method:'tools/call',params:{name:'detalle_subasta',arguments:{sub:'SUB-JA-2026-TEST1'}}},createDemoDb(user.id),user);const labelled=JSON.parse(labelDemoResponse(result).result.content[0].text);assert.equal(labelled.entorno_demostracion,true);assert.ok(!JSON.stringify(labelled).includes('github.io/sema-web'));assert.equal(labelled.bienes.length,1);});
 
 test('una sesión OAuth válida no basta: lista vacía, autorización y revocación en cada llamada',async()=>{
- let handler,allowed=false,authCalls=0,dbCalls=[];const previousFetch=globalThis.fetch;
+ let handler,permissions=[],authCalls=0,dbCalls=[];const previousFetch=globalThis.fetch;
  const endpoint='https://test.local/functions/v1/sema-chatgpt',issuer='https://test.local/auth/v1';
  globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://test.local',SUPABASE_ANON_KEY:'test-public-key',SEMA_MCP_PUBLIC_ORIGIN:'https://test.local',SEMA_MCP_OAUTH_CLIENT_ID:'client'}[k])},serve:f=>{handler=f;}};
  const claims={sub:user.id,iss:issuer,aud:endpoint,role:'authenticated',client_id:'client',exp:Math.floor(Date.now()/1000)+3600};
  const jwt='header.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.signature';
- globalThis.fetch=async(url)=>{const u=new URL(String(url));if(u.pathname==='/auth/v1/user'){authCalls++;return Response.json(user);}if(u.pathname.endsWith('/sema_mcp_autorizados')){dbCalls.push('allowlist');assert.equal(u.searchParams.get('user_id'),'eq.'+user.id);return Response.json(allowed?[{user_id:user.id}]:[]);}if(u.pathname.endsWith('/perfiles')){dbCalls.push('profiles');return Response.json([{user_id:user.id}]);}throw Error('unexpected path');};
+ globalThis.fetch=async(url)=>{const u=new URL(String(url));if(u.pathname==='/auth/v1/user'){authCalls++;return Response.json(user);}if(u.pathname.endsWith('/sema_mcp_autorizados')){dbCalls.push('allowlist');assert.equal(u.searchParams.get('user_id'),'eq.'+user.id);return Response.json(permissions.length?[{user_id:user.id,permisos:permissions}]:[]);}if(u.pathname.endsWith('/perfiles')){dbCalls.push('profiles');return Response.json([{user_id:user.id}]);}throw Error('unexpected path');};
  try{
   await import('../supabase/functions/sema-chatgpt/index.ts?allowlist-test');
   const post=()=>handler(new Request(endpoint,{method:'POST',headers:{Authorization:'Bearer '+jwt},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})}));
   assert.equal((await post()).status,403);assert.deepEqual(dbCalls,['allowlist']);
-  allowed=true;const ok=await post();assert.equal(ok.status,200);assert.equal((await ok.json()).result.tools.length,6);
-  allowed=false;assert.equal((await post()).status,403);assert.equal(authCalls,3);assert.deepEqual(dbCalls,['allowlist','allowlist','profiles','allowlist']);
+  permissions=['catalogo'];const ok=await post();assert.equal(ok.status,200);assert.equal((await ok.json()).result.tools.length,3);
+  permissions=['tareas'];const changed=await post();assert.deepEqual((await changed.json()).result.tools.map(t=>t.name),['mis_tareas']);
+  permissions=[];assert.equal((await post()).status,403);assert.equal(authCalls,4);assert.deepEqual(dbCalls,['allowlist','allowlist','profiles','allowlist','profiles','allowlist']);
  }finally{globalThis.fetch=previousFetch;delete globalThis.Deno;}
+});
+
+test('cada categoría concede solo sus herramientas; por defecto no hay ninguna',()=>{
+ assert.deepEqual(toolsFor(['catalogo']).map(t=>t.name),['buscar_subastas','detalle_subasta','historico_subastas']);
+ assert.deepEqual(toolsFor(['inversiones']).map(t=>t.name),['mis_pujas']);
+ assert.deepEqual(toolsFor(['comentarios']).map(t=>t.name),['comentarios_subasta']);
+ assert.deepEqual(toolsFor(['tareas']).map(t=>t.name),['mis_tareas']);
+ assert.deepEqual(toolsFor([]),[]);assert.deepEqual(normalizePermissions(['admin','tareas','tareas',null]),['tareas']);
+});
+test('prohíbe llamar directamente a herramientas no concedidas antes de consultar la base',async()=>{
+ const {db,queries}=makeDb();
+ await assert.rejects(scopedCallTool(db,user,'mis_pujas',{},['catalogo']),/permiso/);
+ await assert.rejects(scopedCallTool(db,user,'mis_tareas',{},[]),/permiso/);
+ await assert.rejects(scopedCallTool(db,user,'buscar_subastas',{estado:'revision'},['catalogo']),/seguimiento/);
+ assert.equal(queries.length,0);
+});
+test('sin inversiones no se seleccionan indicadores internos en búsqueda ni detalle',async()=>{
+ const {db,queries}=makeDb();
+ await scopedCallTool(db,user,'buscar_subastas',{},['catalogo']);
+ await scopedCallTool(db,user,'detalle_subasta',{sub:'SUB-JA-2026-1234'},['catalogo']);
+ for(const q of queries)assert.doesNotMatch(q.p.select,/mi_subasta|n_revision|n_descartados/);
+});
+test('RPC bloquea una herramienta de un conjunto anterior tras cambiar los permisos',async()=>{
+ const {db,queries}=makeDb();
+ const body={jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'mis_pujas',arguments:{}}};
+ const result=await scopedRpc(body,db,user,['tareas']);assert.equal(result.result.isError,true);assert.equal(queries.length,0);
 });
