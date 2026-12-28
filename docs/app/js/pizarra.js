@@ -109,14 +109,7 @@
   };
 
   /* ---------- ventanas ---------- */
-  /* Formulario en una ventana: guarda, enseña el fallo si lo hay y se cierra */
-  const formulario = (o, leer) => {
-    const idf = 'f' + Date.now().toString(36), v = S.ventana({ clase: o.clase || 'v-chica', titulo: o.titulo, cuerpo: h`<form id="${idf}" class="pz-form" novalidate>${o.cuerpo}<p class="pasa" data-mal role="alert" hidden></p></form>`, pie: h`${o.izq || ''}<button type="button" class="b" data-cerrar>Cancelar</button><button type="submit" form="${idf}" class="b b-fuerte">${o.si || 'Guardar'}</button>` });
-    const f = S.$('form', v.el), mal = S.$('[data-mal]', f);
-    f.addEventListener('submit', async e => { e.preventDefault(); const b = S.$('.v-pie .b-fuerte', v.el); mal.hidden = true; let r; try { r = leer(f); } catch (x) { mal.textContent = x.message; mal.hidden = false; return; } b.disabled = true; const ok = await r(); b.disabled = false; if (ok) v.cerrar(); });
-    return { v, f };
-  };
-  const obligado = (t, que) => { t = t.trim().replace(/\s+/g, ' '); if (!t) throw new Error(que); return t; };
+  const formulario = S.formulario, obligado = S.obligado;
 
   const ventanaPizarra = z => formulario({
     titulo: z ? 'Cambiar la pizarra' : 'Nueva pizarra', si: z ? 'Guardar' : 'Crear',

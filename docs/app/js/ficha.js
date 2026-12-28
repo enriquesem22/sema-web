@@ -48,12 +48,12 @@
         <div class="fi-cierre${c.urge ? ' urge' : ''}${c.fin ? ' fin' : ''}">${S.i('reloj')}<p><b>${c.t}</b>${c.q && !c.fin ? h`<span>${S.mayus(c.q)}</span>` : c.duda ? h`<span>El resultado saldrá en la próxima lectura del portal</span>` : ''}</p></div>
         <div class="fi-cifras">${res && c.fin ? h`<div class="fi-g"><span>Resultado</span><b class="cif">${res.p != null ? S.eur2(res.p) : res.txt}</b>${res.pct ? h`<small>${S.pct(res.pct)} del valor de subasta</small>` : ''}</div>` : h`<div class="fi-g"><span>Última puja</span><b class="cif">${p.imp != null ? S.eur2(p.imp) : S.textoPuja(p)}</b><small>${p.imp != null && lote.v ? S.pct(p.imp / lote.v * 100) + ' del valor. ' : ''}${p.t ? 'Leída el ' + S.fechaHora(p.t) + (p.ses ? ', con tu sesión del BOE' : ', en la ficha pública') : 'Aún no se ha leído'}</small></div>`}<div class="fi-g"><span>Valor de subasta</span><b class="cif">${lote.v ? S.eur2(lote.v) : 'No consta'}</b>${lote.t && lote.t !== lote.v ? h`<small>Tasación ${S.eur2(lote.t)}</small>` : lote.t ? h`<small>Igual que la tasación</small>` : h`<small>Sin tasación en la ficha</small>`}</div></div>
         <dl class="fi-dl">${dato('Depósito para pujar', lote.d ? S.eur2(lote.d) : 'No consta')}${dato('Puja mínima', lote.m ? S.eur2(lote.m) : 'Sin mínimo')}${dato('Tramos', lote.tr ? S.eur2(lote.tr) : 'Sin tramos')}${lote.cr || s.cr ? dato('Deuda reclamada', S.eur2(lote.cr || s.cr)) : ''}${!b.c && b.t ? dato('Ocupación', S.OCUPACION[b.oc || 'nc'].replace('No consta si está ocupada', 'No consta')) : ''}${b.vh != null ? dato('Vivienda habitual', b.vh ? 'Sí' : 'No') : ''}</dl>
-        <div class="pest" role="tablist" aria-label="Partes de la ficha">${[['resumen', 'Resumen'], ['docs', h`Documentos<span data-nd>${nd ? ' (' + nd + ')' : ''}</span>`], ['zona', 'Parecidas'], ['ficha', 'Ficha del BOE']].map(([k, t]) => h`<button type="button" role="tab" id="t-${k}" data-p="${k}" aria-controls="p-${k}" aria-selected="${pest === k}" tabindex="${pest === k ? 0 : -1}">${t}</button>`)}</div>
-        ${['resumen', 'docs', 'zona', 'ficha'].map(k => h`<div role="tabpanel" id="p-${k}" aria-labelledby="t-${k}" class="fi-p" ${pest === k ? '' : S.crudo('hidden')}>${k === 'zona' ? parecidas(b, lote, ref) : h`<p class="gris">Abriendo la ficha…</p>`}</div>`)}
+        <div class="pest" role="tablist" aria-label="Partes de la ficha">${[['resumen', 'Resumen'], ['docs', h`Documentos<span data-nd>${nd ? ' (' + nd + ')' : ''}</span>`], ['gastos', h`Gastos<span data-ng></span>`], ['zona', 'Parecidas'], ['ficha', 'Ficha del BOE']].map(([k, t]) => h`<button type="button" role="tab" id="t-${k}" data-p="${k}" aria-controls="p-${k}" aria-selected="${pest === k}" tabindex="${pest === k ? 0 : -1}">${t}</button>`)}</div>
+        ${['resumen', 'docs', 'gastos', 'zona', 'ficha'].map(k => h`<div role="tabpanel" id="p-${k}" aria-labelledby="t-${k}" class="fi-p" ${pest === k ? '' : S.crudo('hidden')}>${k === 'zona' ? parecidas(b, lote, ref) : h`<p class="gris">Abriendo la ficha…</p>`}</div>`)}
       </div></div>
       <footer class="fi-pie">${!s.inm.length ? h`<p class="gris">Esta subasta no es de inmuebles.</p>` : h`${S.editor ? h`<button type="button" class="b des" data-e="des" aria-pressed="${e === 'des'}">${S.i(e === 'des' ? 'deshacer' : 'descartadas')}${e === 'des' ? 'Recuperar' : vs && conInm.length > 1 ? h`<span class="solo-pc">Descartar todo</span><span class="solo-movil">Descartar</span>` : 'Descartar'}</button><button type="button" class="b rev" data-e="rev" aria-pressed="${e === 'rev'}">${S.i('revision')}${e === 'rev' ? 'En revisión' : 'Revisar'}</button>` : S.estadoHtml(s) || h`<span class="gris">Sin clasificar</span>`}${prep ? h`<button type="button" class="b b-fuerte" data-puja>${S.i('mis')}${mia ? 'Ver mi puja' : 'Preparar puja'}</button>` : ''}`}</footer>`);
       S.pestanas(raiz, k => { pest = k; if (k === 'zona') pintarMapa(b); subirPestanas(); });
-      S.cargarFotos(raiz); if (pest === 'zona') pintarMapa(b); completar(b);
+      A.gastos(); S.cargarFotos(raiz); if (pest === 'zona') pintarMapa(b); completar(b);
       const cs = S.$('[data-situ]', raiz); if (cs) { situ = new S.Mapa(cs, { dosDedos: true, nombre: 'Dónde está', alVerTodo: () => situ.centrar(b.lat, b.lon, 45, 300) }); situ.puntos([{ id: b.id, lat: b.lat, lon: b.lon, ine: b.ine, cl: S.mia(s) ? 'rev' : 'sin', txt: S.tipo(b.t) }]); situ.centrar(b.lat, b.lon, 45); }
     };
 
@@ -105,10 +105,12 @@
       if (q('[data-puja]')) { const id = lote.id; S.ir('mis-' + id.replace(/_/g, '--')); }
     });
     v.tecla = e => { const n = e.key === 'ArrowRight' ? vecina(1) : e.key === 'ArrowLeft' ? vecina(-1) : null; if (n) { e.preventDefault(); A.ir(n); } };
+    A.gastos = () => { const n = S.gastosDe(s.sub, lote.l).length; S.$('[data-ng]', raiz).textContent = n ? ' (' + n + ')' : ''; S.pon(S.$('#p-gastos', raiz), S.gastosHtml(s.sub, lote.l)); };
     A.refrescar = pintar; A.releer = () => { f = null; pintar(); }; pintar();
   };
   S.on('marcas', () => { if (abierta) { const y = S.$('.fi-der', abierta.v.el), t = S.$('.fi-todo', abierta.v.el), a = y && y.scrollTop, b = t && t.scrollTop; abierta.refrescar(); if (a) S.$('.fi-der', abierta.v.el).scrollTop = a; if (b) S.$('.fi-todo', abierta.v.el).scrollTop = b; } });
   S.on('boe', () => { if (abierta) abierta.releer(); });
+  S.on('gastos', () => { if (abierta) abierta.gastos(); });
   S.fichaAbierta = () => abierta;
 
   /* Subasta ya cerrada que solo está en el Histórico */

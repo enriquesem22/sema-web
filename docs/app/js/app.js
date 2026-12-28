@@ -2,7 +2,7 @@
 (function (S) {
   'use strict';
   const h = S.h, D = document, A = window.SEMA_ALMACEN;
-  const MENU = [['hoy', 'Hoy'], ['subastas', 'Subastas'], ['revision', 'En revisión'], ['mis', 'Mis pujas'], '-', ['pizarra', 'Pizarra'], ['calendario', 'Calendario'], ['historico', 'Histórico'], ['descartadas', 'Descartadas']];
+  const MENU = [['hoy', 'Hoy'], ['subastas', 'Subastas'], ['revision', 'En revisión'], ['mis', 'Mis pujas'], '-', ['pizarra', 'Pizarra'], ['gastos', 'Gastos'], ['calendario', 'Calendario'], ['historico', 'Histórico'], ['descartadas', 'Descartadas']];
   let actual = null;
 
   const iniciales = n => String(n || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?';
@@ -10,7 +10,7 @@
   const pintarMenu = () => {
     const n = contar(), aqui = (S.paginaRuta || 'hoy').split('-')[0], que = { subastas: 'sin clasificar', revision: 'sin cerrar', mis: 'preparadas', pizarra: 'que te tocan ahora' };
     S.pon(S.$('.lateral nav'), MENU.map(m => m === '-' ? S.crudo('<hr>') : h`<a href="#${m[0]}" data-ir="${m[0]}" ${aqui === m[0] ? S.crudo('aria-current="page"') : ''}>${S.i(m[0])}<span>${m[1]}</span>${n[m[0]] ? h`<b class="n" title="${n[m[0]]} ${que[m[0]]}">${n[m[0]]}<span class="oculto"> ${que[m[0]]}</span></b>` : ''}</a>`));
-    const fuera = ['pizarra', 'calendario', 'historico', 'descartadas'].includes(aqui);
+    const fuera = ['pizarra', 'gastos', 'calendario', 'historico', 'descartadas'].includes(aqui);
     S.pon(S.$('.abajo'), h`${MENU.slice(0, 4).map(m => h`<a href="#${m[0]}" data-ir="${m[0]}" ${aqui === m[0] ? S.crudo('aria-current="page"') : ''}>${S.i(m[0])}<span>${m[1]}</span>${n[m[0]] ? h`<b class="n">${n[m[0]]}</b>` : ''}</a>`)}<button type="button" data-mas-menu ${fuera ? S.crudo('aria-current="page"') : ''}>${S.i('mas')}<span>Más</span></button>`);
     S.$('.barra b').textContent = S.paginas[aqui].t; const n1 = S.yo.nombre || S.correo; S.pon(S.$('.cuenta'), h`<span class="inicial">${iniciales(n1)}</span><span class="pb-t">${n1}<small>${S.editor ? 'Puede editar' : 'Solo consulta'}</small></span>`);
   };
@@ -28,6 +28,7 @@
   S.on('marcas', () => { pintarMenu(); const p = S.paginas[actual]; if (p.marcas) p.marcas(); else { const y = scrollY; S.mostrar(S.paginaRuta, { quieto: true }); scrollTo(0, y); } });
   S.on('pujas', () => { pintarMenu(); const p = S.paginas[actual]; if (p.pujas) p.pujas(); });
   S.on('pizarra', () => { if (!actual) return; pintarMenu(); const p = S.paginas[actual]; if (p.pizarra) p.pizarra(); });
+  S.on('gastos', () => { const p = S.paginas[actual]; if (p && p.gastos) p.gastos(); });
   S.on('yo', () => pintarMenu());
   S.on('archivo', () => { const p = S.paginas[actual]; if (p.archivo) p.archivo(); });
 
@@ -61,7 +62,7 @@
   D.addEventListener('click', e => {
     const c = x => e.target.closest(x);
     if (c('[data-buscar]')) S.abrirBuscador(); else if (c('[data-cuenta]')) S.menu(c('[data-cuenta]'), cuenta(), { izq: true, titulo: S.yo.nombre || S.correo });
-    else if (c('[data-mas-menu]')) S.menu(c('[data-mas-menu]'), [{ t: 'Pizarra', icono: 'pizarra', n: S.tocaAMi() || null, hacer: () => S.ir('pizarra') }, { t: 'Calendario', icono: 'calendario', hacer: () => S.ir('calendario') }, { t: 'Histórico', icono: 'historico', hacer: () => S.ir('historico') }, { t: 'Descartadas', icono: 'descartadas', n: S.listas.descartadas().length, hacer: () => S.ir('descartadas') }, '-'].concat(cuenta()));
+    else if (c('[data-mas-menu]')) S.menu(c('[data-mas-menu]'), [{ t: 'Pizarra', icono: 'pizarra', n: S.tocaAMi() || null, hacer: () => S.ir('pizarra') }, { t: 'Gastos', icono: 'gastos', hacer: () => S.ir('gastos') }, { t: 'Calendario', icono: 'calendario', hacer: () => S.ir('calendario') }, { t: 'Histórico', icono: 'historico', hacer: () => S.ir('historico') }, { t: 'Descartadas', icono: 'descartadas', n: S.listas.descartadas().length, hacer: () => S.ir('descartadas') }, '-'].concat(cuenta()));
   });
   D.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && arrancada) { e.preventDefault(); if (!S.ventanaArriba() || !S.ventanaArriba().el.classList.contains('v-busca')) S.abrirBuscador(); } });
 

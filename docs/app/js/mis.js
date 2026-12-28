@@ -100,8 +100,8 @@
     S.pon(el, h`<header class="cab me-cab"><button type="button" class="b-ico con" data-ir="mis" aria-label="Volver a Mis pujas">${S.i('atras')}</button><div class="cab-t"><h1>${S.titulo(s, bs)}</h1><p>${S.direccion(s, bs)}${l.l ? ', lote ' + l.l : ''}</p></div><div class="cab-b">${S.editor ? h`<button type="button" class="b b-fuerte" data-crear ${D.nueva ? '' : S.crudo('hidden')}>Guardar en Mis pujas</button><button type="button" class="b" data-est aria-haspopup="menu" title="Cambiar el estado">${nomEstado(D.estado)}${S.i('abajo')}</button>` : h`<span class="mi-e">${nomEstado(D.estado)}</span>`}<button type="button" class="b" data-ficha="${s.sub}">Ver la ficha</button><button type="button" class="b-ico con" data-op aria-label="Más opciones" aria-haspopup="menu">${S.i('puntos')}</button></div></header>
     <p class="me-g gris" data-fase role="status">${D.nueva ? 'Aún no está en Mis pujas. Se guarda sola en cuanto escribas algo.' : ''}</p><p class="fi-ojo" data-conf hidden>${S.i('alerta')}<span>Otra persona ha cambiado los números o las tablas mientras los editabas. Tus últimos cambios no se han guardado. <button type="button" class="b-texto" data-recarga>Cargar la versión guardada</button></span></p>
     <div class="me"><div class="me-r"><section class="me-m sobre-navy" aria-live="polite"></section><section class="me-si"></section><dl class="me-d"><div><dt>Valor de subasta</dt><dd class="cif">${S.eur2(l.v)}</dd></div><div><dt>Depósito</dt><dd class="cif">${S.eur2(l.d)}</dd></div><div><dt>Puja mínima</dt><dd class="cif">${l.m ? S.eur2(l.m) : 'Sin mínimo'}</dd></div><div><dt>Tramos</dt><dd class="cif">${l.tr ? S.eur2(l.tr) : 'Sin tramos'}</dd></div></dl></div>
-      <div class="me-i"><div class="pest" role="tablist" aria-label="Partes">${[['num', 'Números'], ['tab', 'Tablas'], ['doc', 'Archivos'], ['com', 'Comentarios']].map(([k, t], i) => h`<button type="button" role="tab" id="mt-${k}" data-p="${k}" aria-controls="mp-${k}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${t}<span class="cif" data-c="${k}"></span></button>`)}</div>
-        <div role="tabpanel" id="mp-num" aria-labelledby="mt-num" class="me-p"></div><div role="tabpanel" id="mp-tab" aria-labelledby="mt-tab" class="me-p" hidden></div><div role="tabpanel" id="mp-doc" aria-labelledby="mt-doc" class="me-p" hidden></div><div role="tabpanel" id="mp-com" aria-labelledby="mt-com" class="me-p" hidden></div></div></div>`);
+      <div class="me-i"><div class="pest" role="tablist" aria-label="Partes">${[['num', 'Números'], ['gas', 'Gastos'], ['tab', 'Tablas'], ['doc', 'Archivos'], ['com', 'Comentarios']].map(([k, t], i) => h`<button type="button" role="tab" id="mt-${k}" data-p="${k}" aria-controls="mp-${k}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${t}<span class="cif" data-c="${k}"></span></button>`)}</div>
+        <div role="tabpanel" id="mp-num" aria-labelledby="mt-num" class="me-p"></div><div role="tabpanel" id="mp-gas" aria-labelledby="mt-gas" class="me-p" hidden></div><div role="tabpanel" id="mp-tab" aria-labelledby="mt-tab" class="me-p" hidden></div><div role="tabpanel" id="mp-doc" aria-labelledby="mt-doc" class="me-p" hidden></div><div role="tabpanel" id="mp-com" aria-labelledby="mt-com" class="me-p" hidden></div></div></div>`);
     S.pestanas(el);
     const num = S.$('#mp-num', el), res = S.$('.me-m', el), si = S.$('.me-si', el), sigue = () => mesa === D && num.isConnected;
 
@@ -131,6 +131,9 @@
       if (m) { const f = { id: 'n' + Date.now().toString(36), bloque: m.dataset.masF, concepto: 'Otro gasto', unidad: 'eur', valor: null, fija: 0 }; let i = -1; D.proforma.filas.forEach((q, j) => { if (q.bloque === f.bloque) i = j; }); D.proforma.filas.splice(i + 1, 0, f); pintarNum(); guardar(); const n = S.$('[data-con="' + f.id + '"]', num); n.focus(); n.select(); }
     });
     pintarNum();
+
+    /* --- gastos ya hechos: van aparte de los números --- */
+    const pintarGas = () => { if (!sigue()) return; S.$('[data-c=gas]', el).textContent = S.gastosDe(s.sub, l.l).length || ''; S.pon(S.$('#mp-gas', el), h`${S.gastosHtml(s.sub, l.l)}<p class="nota">Lo que apuntes aquí ya está pagado: va aparte y no cambia los números de la puja.</p>`); }; pintarGas();
 
     /* --- tablas propias, con pegado desde Excel --- */
     const tab = S.$('#mp-tab', el), edita = S.editor ? S.crudo('contenteditable="plaintext-only"') : '';
@@ -206,7 +209,7 @@
     pintarCom(); leerCom();
 
     /* --- lo que cambia desde otro dispositivo --- */
-    oye('ms_comentarios', leerCom); oye('ms_archivos', leerSuyos); oye('boe', () => { p = S.puja(l); resultado(); leerPortal(); });
+    oye('ms_comentarios', leerCom); oye('ms_archivos', leerSuyos); oye('gastos', pintarGas); oye('boe', () => { p = S.puja(l); resultado(); leerPortal(); });
     oye('pujas', () => { if (!sigue() || !D.vieja() || D.sucio || D.conflicto) return; pintarUna(); S.aviso('Los números han cambiado: ya los ves al día'); });
     el.onclick = async e => {
       const q = x => e.target.closest(x), es = q('[data-est]'); let b;

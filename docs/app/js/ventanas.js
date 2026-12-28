@@ -69,6 +69,15 @@
     S.$('[data-si]', v.el).addEventListener('click', () => { r = true; v.cerrar(); }); S.$('[data-no]', v.el).addEventListener('click', () => v.cerrar()); S.$('[data-si]', v.el).focus();
   });
 
+  /* --- formularios: guarda, enseña el fallo si lo hay y se cierra. leer(form) comprueba lo escrito y devuelve cómo guardarlo --- */
+  S.formulario = (o, leer) => {
+    const idf = 'f' + Date.now().toString(36), v = S.ventana({ clase: o.clase || 'v-chica', titulo: o.titulo, cuerpo: S.h`<form id="${idf}" class="pz-form" novalidate>${o.cuerpo}<p class="pasa" data-mal role="alert" hidden></p></form>`, pie: S.h`${o.izq || ''}<button type="button" class="b" data-cerrar>Cancelar</button><button type="submit" form="${idf}" class="b b-fuerte">${o.si || 'Guardar'}</button>` });
+    const f = S.$('form', v.el), mal = S.$('[data-mal]', f);
+    f.addEventListener('submit', async e => { e.preventDefault(); const b = S.$('.v-pie .b-fuerte', v.el); mal.hidden = true; let r; try { r = leer(f); } catch (x) { mal.textContent = x.message; mal.hidden = false; return; } b.disabled = true; const ok = await r(); b.disabled = false; if (ok) v.cerrar(); });
+    return { v, f };
+  };
+  S.obligado = (t, que) => { t = t.trim().replace(/\s+/g, ' '); if (!t) throw new Error(que); return t; };
+
   /* --- menús: junto al botón en pantalla grande, desde abajo en el móvil --- */
   S.menu = (boton, ops, o) => {
     o = o || {};

@@ -167,3 +167,10 @@
   .pz-es{grid-template-columns:1fr 1fr}.pz-zs{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 16px;padding:0 16px}
 }
 @media (max-width:420px){.pz-2{grid-template-columns:minmax(0,1fr)}}
+
+/* --- Gastos: la lista de una subasta con su total, igual en la página, en la ficha y en cada puja --- */
+.gas-c{display:grid;gap:12px}.gas li+li{border-top:1px solid var(--linea-2)}.gas button,.gas div{display:flex;align-items:center;gap:14px;width:100%;min-height:56px;padding:8px 0;line-height:1.35}.gas div{padding-right:30px}.gas button:hover{background:#f8f9fb}.gas span{flex:1;min-width:0}.gas b{color:var(--navy);font-weight:650;overflow-wrap:anywhere}.gas .cif{white-space:nowrap}.gas small{display:block;color:var(--gris)}.gas .ico{width:16px;height:16px;flex:none;color:var(--gris)}
+.gas-t{display:grid;gap:4px;padding:10px 30px 0 0;border-top:2px solid var(--navy)}.gas-t div{display:flex;justify-content:space-between;gap:16px;color:var(--gris)}.gas-t .gas-s{color:var(--navy);font-weight:700}
+.gas-2{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.gas-2 .campo{grid-template-columns:minmax(0,1fr)}.p-gastos .gas-c{max-width:760px}
+@media (min-width:760px){.gas-k{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+@media (max-width:759px){.p-gastos .cab-b,.p-gastos .cab-b .b{width:100%}}

@@ -7,6 +7,7 @@ El panel «SeMá Deal Finder» como web independiente de Claude, para que lo vea
   aunque se conozca la dirección de la web.
 - Las **marcas** «En revisión» y «Descartado», y las subastas archivadas del Histórico, las ven todos los usuarios.
   Solo los usuarios de la tabla `editores` pueden ponerlas o quitarlas. Lo impide el propio Supabase, no solo la página.
+- Los **gastos** de cada subasta los ve y los apunta cualquier usuario; los cambia quien los apuntó o los `editores`.
 - Las **pizarras** (planes de acción) son la excepción: cada una la ven solo el titular y las personas que él añade.
 - La descarga con la sesión del BOE se hace en el PC del titular; la web la lanza, sigue cómo va y enseña lo que baja.
 
@@ -32,10 +33,11 @@ Al cambiar un archivo hay que subir el número de su `?v=` en `docs/index.html`,
 | `direcciones.js` | Direcciones y municipios del portal, escritos de forma legible |
 | `historia.js` | Subastas terminadas, lote a lote. Una que sigue en el portal no cuenta hasta leer cómo acabó |
 | `datos.js` | Todo lo que se lee y se guarda en Supabase, y los avisos entre dispositivos |
-| `ventanas.js` | Ventanas emergentes, avisos con «Deshacer», menús y direcciones (`#pagina`) |
+| `ventanas.js` | Ventanas emergentes, formularios, avisos con «Deshacer», menús y direcciones (`#pagina`) |
 | `mapa.js`, `visor.js` | Mapa propio (D3), también el que acompaña a las listas, y visor de fotos, satélite del IGN y PDF |
 | `piezas.js`, `ficha.js` | Tarjetas, filas, clasificar y la ficha de cada subasta |
 | `plan.js`, `pizarra.js` | La Pizarra: sus datos y cuentas, y la página |
+| `gastos.js` | Los Gastos: datos, cuentas, la página y la lista que sale en la ficha y en cada puja |
 | `hoy.js`, `subastas.js`, `revision.js`, `mis.js`, `calendario.js`, `historico.js` | Una por página (`revision.js` lleva también Descartadas) |
 | `boe.js` | Ventana «Descargar del BOE» |
 | `app.js` | Entrada con contraseña, menú, buscador, cuenta y arranque |
@@ -83,13 +85,13 @@ python -m http.server 8765 --directory docs
 ## Puesta en marcha
 
 1. **Supabase**: crear un proyecto gratuito. En «SQL Editor», ejecutar `supabase/esquema.sql` y después
-   `supabase/migrations/20261222090000_mis_subastas.sql`, `20261227145455_nombres_desde_supabase.sql` y
-   `20261227172304_pizarra.sql`.
+   `supabase/migrations/20261222090000_mis_subastas.sql`, `20261227145455_nombres_desde_supabase.sql`,
+   `20261227172304_pizarra.sql` y `20261228211320_gastos.sql`.
 2. En «Authentication → Sign In / Providers», desactivar «Allow new users to sign up».
 3. En «Authentication → Users → Add user», crear los usuarios con su email y contraseña («Auto Confirm User»).
    Salen solos en la ventana «Equipo» de la web, con la primera parte de su correo. El nombre se les pone en «Table Editor →
    perfiles», columna `nombre`, y la web lo enseña al abrir «Equipo». Al borrar un usuario desaparece también de la web, salvo que
-   haya firmado comentarios o archivos. Lo hacen los disparadores de `20261227145455_nombres_desde_supabase.sql`.
+   haya firmado comentarios o archivos o haya pagado o apuntado algún gasto. Lo hacen los disparadores de `20261227145455_nombres_desde_supabase.sql`.
 4. Dar permiso para marcar al titular, en el «SQL Editor»:
    `insert into public.editores (user_id) select id from auth.users where email = 'TU_EMAIL';`
 5. Copiar en `docs/config.js` la «Project URL» y la clave pública («anon» o «publishable»), en «Project Settings → API».
@@ -120,6 +122,21 @@ escribe algo en ella o se pulsa «Guardar en Mis pujas».
   importe; solo se usa si no hay descarga, o si es más reciente y la descarga no tenía importe. No es en tiempo real.
 - Panel de arriba: subastas a punto de pujar o pujando; dejan de contar 24 h después del cierre (la prórroga máxima).
 - Una subasta no se borra desde la web: se archiva, con todo lo que tiene.
+
+## Gastos
+
+Lo que se va pagando de cada subasta y quién lo ha pagado (`docs/app/js/gastos.js`; tabla `gastos`, en
+`supabase/migrations/20261228211320_gastos.sql`). Se apunta en la pestaña «Gastos» de la ficha o de la puja, o en la página
+«Gastos», que los reúne todos con el total de cada persona.
+
+- Cada gasto es de toda la subasta, de un lote o de un inmueble. Si la subasta solo tiene uno, no se pregunta. En la puja de un lote
+  salen los suyos y los de toda la subasta.
+- Quién lo ha pagado: una cuenta de la web o el nombre de alguien sin cuenta. Siempre uno de los dos.
+- Verlos y apuntarlos: cualquier usuario con sesión. Cambiarlos o borrarlos: quien los apuntó o `editores`. Quién lo apuntó y cuándo lo
+  pone la base de datos.
+- Son pagos ya hechos: van aparte y no cambian los números de la puja ni la puja máxima.
+- Este repositorio es público: los gastos están solo en Supabase y no deben copiarse aquí, ni en pruebas.
+- Pruebas: `node supabase/pruebas/prueba_gastos.js` (cuentas) y `supabase/pruebas/prueba_gastos.sql` (permisos, en un Postgres local).
 
 ## Pizarra
 

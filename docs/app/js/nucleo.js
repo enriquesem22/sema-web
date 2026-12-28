@@ -93,6 +93,7 @@ window.S = window.S || {};
     revision: '<path d="M6 21V3.5h12.5l-3.5 5 3.5 5H6"/>',
     mis: '<path d="M4 20h16M6 20V10h4v10M14 20V4h4v16"/>',
     pizarra: '<path d="M3.5 4h17v11.5h-17zM12 15.5V20M8 20h8M7 7.5h3.5M10.5 7.5v4.5h3M13.5 12H17"/>',
+    gastos: '<path d="M5.5 3.5h13v17l-2.2-1.6-2.15 1.6-2.15-1.6-2.15 1.6-2.15-1.6-2.2 1.6zM9 8h6M9 12h6"/>',
     calendario: '<path d="M4 5.5h16V20H4zM4 10h16M8 3v4M16 3v4"/>',
     historico: '<path d="M4 4v16h16M8 16l4-5 3 2.5L20 7"/>',
     descartadas: '<path d="M5 6.5h14M9.5 6.5V4h5v2.5M7 6.5 8 20h8l1-13.5"/>',
