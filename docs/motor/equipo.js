@@ -59,6 +59,7 @@
         catch (e) { await sb.storage.from(BUCKET).remove([ruta]); throw e; }
       },
       bajarArchivo: function (a) { return pedir(sb.storage.from(BUCKET).download(a.ruta), 'No se ha podido abrir ' + a.nombre); },
+      renombrarArchivo: async function (aid, nombre) { comprobar(await pedir(sb.from('ms_archivos').update({ nombre: nombre }).eq('id', aid).select('id'), 'No se ha podido cambiar el nombre'), 'No se ha podido cambiar el nombre'); },
       borrarArchivo: async function (a) {
         comprobar(await pedir(sb.from('ms_archivos').delete().eq('id', a.id).select('id'), 'No se ha podido borrar'), 'No se ha podido borrar');
         await pedir(sb.storage.from(BUCKET).remove([a.ruta]), 'Se ha quitado de la lista, pero no se ha podido borrar el archivo');
@@ -119,6 +120,7 @@
         cambiar(function (d) { d.archivos.push(nuevo(id, { nombre: f.name, ruta: ruta, tam: f.size })); });
       },
       bajarArchivo: async function (a) { if (!blobs.has(a.ruta)) throw new Error('En modo local los archivos se pierden al recargar la página'); return blobs.get(a.ruta); },
+      renombrarArchivo: async function (aid, nombre) { cambiar(function (d) { d.archivos.find(function (x) { return x.id === aid; }).nombre = nombre; }); },
       borrarArchivo: async function (a) { blobs.delete(a.ruta); cambiar(function (d) { d.archivos = d.archivos.filter(function (x) { return x.id !== a.id; }); }); },
       alCambiar: function () {}
     };

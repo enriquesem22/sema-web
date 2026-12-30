@@ -78,17 +78,18 @@
   };
   S.obligado = (t, que) => { t = t.trim().replace(/\s+/g, ' '); if (!t) throw new Error(que); return t; };
 
-  /* --- menús: junto al botón en pantalla grande, desde abajo en el móvil --- */
+  /* --- menús: junto al botón en pantalla grande, desde abajo en el móvil. Tocar fuera los cierra: la ventana ocupa toda la
+     pantalla, transparente, y lo que se ve es .menu, porque en el iPhone y el iPad el fondo de un <dialog> no avisa del toque --- */
   S.menu = (boton, ops, o) => {
     o = o || {};
     const v = S.ventana({ clase: 'v-menu', sinMarco: true, etiqueta: o.titulo || boton.getAttribute('aria-label') || boton.textContent, cuerpo: S.h`<div class="menu">${o.titulo ? S.h`<p class="menu-t">${o.titulo}</p>` : ''}${ops.map((x, i) => x === '-' ? S.crudo('<hr>') : S.h`<button type="button" data-n="${i}" class="${x.elegido ? 'elegido' : ''}" ${x.elegido ? S.crudo('aria-current="true"') : ''} ${x.no ? S.crudo('disabled') : ''}>${x.icono ? S.i(x.icono) : x.elegido !== undefined ? S.h`<span class="ico-hueco">${x.elegido ? S.i('ok') : ''}</span>` : ''}<span>${x.t}${x.nota ? S.h`<small>${x.nota}</small>` : ''}</span>${x.n != null ? S.h`<b class="cif">${S.num(x.n)}</b>` : ''}</button>`)}</div>` });
     boton.setAttribute('aria-expanded', 'true'); const fin = v.o.alCerrar; v.o.alCerrar = () => { boton.setAttribute('aria-expanded', 'false'); if (fin) fin(); };
     if (!S.movil()) {
-      const r = boton.getBoundingClientRect(), m = v.el, w = m.offsetWidth, h = m.offsetHeight;
+      const r = boton.getBoundingClientRect(), m = S.$('.menu', v.el), w = m.offsetWidth, h = m.offsetHeight;
       const x = Math.max(8, Math.min(o.izq ? r.left : r.right - w, innerWidth - w - 8)), y = r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6;
       m.style.left = x + 'px'; m.style.top = y + 'px';
     }
-    v.el.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (!b) return; const x = ops[+b.dataset.n]; v.cerrar(); if (x.hacer) x.hacer(); });
+    v.el.addEventListener('click', e => { if (e.target === v.el) return v.cerrar(); const b = e.target.closest('[data-n]'); if (!b) return; const x = ops[+b.dataset.n]; v.cerrar(); if (x.hacer) x.hacer(); });
     v.el.addEventListener('keydown', e => { if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const bs = S.$$('button:not(:disabled)', v.el), i = bs.indexOf(D.activeElement); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus(); });
     const el = S.$('.elegido', v.el); if (el) el.focus();
     return v;

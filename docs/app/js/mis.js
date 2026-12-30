@@ -171,16 +171,25 @@
     };
     const leerSuyos = async () => { if (D.nueva) return; try { suyos = await S.E.archivos(yo); const x = S.mis.get(yo); if (x) x.na = suyos.length; } catch (e) { if (sigue()) S.aviso('No se han podido leer los archivos', { icono: 'alerta' }); } pintarDoc(); };
     const subir = async fs => {
-      fs = [...(fs || [])]; if (!fs.length || subiendo) return; const malos = [];
+      fs = [...(fs || [])]; if (!fs.length || subiendo) return; const malos = [], antes = new Set(suyos.map(a => a.id));
       try { if (!await puedeFirmar()) return; for (let i = 0; i < fs.length; i++) { subiendo = 'Subiendo ' + (i + 1) + ' de ' + fs.length + ': ' + fs[i].name; pintarDoc(); if (fs[i].size > 52428800) { malos.push(fs[i].name + ' pasa de 50 MB'); continue; } try { await S.E.subirArchivo(yo, fs[i]); } catch (e) { malos.push(String(e.message || e).slice(0, 160)); } } } catch (e) { malos.push(String(e.message || e).slice(0, 160)); }
-      subiendo = ''; await leerSuyos(); S.aviso(malos.length ? malos.join('. ') : S.varios(fs.length, 'archivo subido', 'archivos subidos'), malos.length ? { icono: 'alerta', ms: 9000 } : { icono: 'ok' });
+      subiendo = ''; await leerSuyos(); const nuevo = fs.length === 1 && suyos.find(a => !antes.has(a.id) && a.autor === S.yo.id);
+      S.aviso(malos.length ? malos.join('. ') : S.varios(fs.length, 'archivo subido', 'archivos subidos'), malos.length ? { icono: 'alerta', ms: 9000 } : nuevo ? { icono: 'ok', accion: 'Cambiar el nombre', hacer: () => renombrar(nuevo) } : { icono: 'ok' });
+    };
+    /* La terminación (.pdf, .jpg…) no se toca: por ella sabe la web, y quien lo descarga, cómo abrirlo */
+    const renombrar = a => {
+      const fin = (/\.(?=\d*[a-z])[a-z0-9]{1,8}$/i.exec(a.ruta) || [''])[0], sinFin = t => fin && t.toLowerCase().endsWith(fin.toLowerCase()) ? t.slice(0, -fin.length) : t, base = sinFin(a.nombre), ext = a.nombre.slice(base.length) || fin;
+      const { f } = S.formulario({ titulo: 'Cambiar el nombre', cuerpo: h`<label class="campo"><span>Nombre del archivo</span><input class="in" name="n" maxlength="${255 - ext.length}" autocomplete="off" value="${base}" autofocus></label><p class="nota">Lo verá así todo el equipo.${ext ? ' No hace falta escribir «' + ext + '»: se añade solo.' : ''}</p>` }, f => {
+        const n = S.obligado(sinFin(f.n.value.trim()), 'Escribe un nombre') + ext;
+        return async () => { if (n === a.nombre) return true; try { await S.E.renombrarArchivo(a.id, n); } catch (x) { S.aviso(/fetch|network|load failed/i.test(x.message) ? 'No se ha podido cambiar el nombre: no hay conexión con la base de datos' : String(x.message || x), { icono: 'alerta' }); return false; } S.aviso('Nombre cambiado'); leerSuyos(); return true; };
+      }); f.n.select();
     };
     doc.addEventListener('click', e => {
       const q = x => e.target.closest(x); let b;
       if (q('[data-sube]')) return S.$('[data-file]', doc).click();
       if ((b = q('[data-suyo]'))) return S.visorEquipo(S.titulo(s, bs), suyos, +b.dataset.suyo);
       if ((b = q('[data-portal]'))) { const d = delBoe[+b.dataset.portal]; if (d.t === 'anuncio') return S.verAnuncio(anuncio || (/BOE-B-\d{4}-\d+/.exec(d.n + ' ' + d.u) || [])[0], d.u); if (!d.ruta) { if (S.url(d.u)) window.open(d.u, '_blank', 'noopener'); return; } const ve = delBoe.filter(x => x.ruta && x.t !== 'anuncio'); return S.visorDocs(S.titulo(s, bs), ve, ve.indexOf(d)); }
-      if ((b = q('[data-sop]'))) { const a = suyos[+b.dataset.sop]; S.menu(b, [{ t: 'Descargar', icono: 'descargar', hacer: () => S.bajarEquipo(a) }].concat(S.editor || a.autor === S.yo.id ? [{ t: 'Borrar', icono: 'descartadas', hacer: async () => { if (await S.confirmar({ titulo: 'Borrar el archivo', texto: a.nombre + ' se borra para todo el equipo y no se puede recuperar.', si: 'Borrar', peligro: true })) { try { await S.E.borrarArchivo(a); S.aviso('Archivo borrado'); } catch (x) { S.aviso(String(x.message || x), { icono: 'alerta' }); } leerSuyos(); } } }] : [])); }
+      if ((b = q('[data-sop]'))) { const a = suyos[+b.dataset.sop], suyo = S.editor || a.autor === S.yo.id; S.menu(b, (suyo ? [{ t: 'Cambiar el nombre', icono: 'lapiz', hacer: () => renombrar(a) }] : []).concat([{ t: 'Descargar', icono: 'descargar', hacer: () => S.bajarEquipo(a) }], suyo ? [{ t: 'Borrar', icono: 'descartadas', hacer: async () => { if (await S.confirmar({ titulo: 'Borrar el archivo', texto: a.nombre + ' se borra para todo el equipo y no se puede recuperar.', si: 'Borrar', peligro: true })) { try { await S.E.borrarArchivo(a); S.aviso('Archivo borrado'); } catch (x) { S.aviso(String(x.message || x), { icono: 'alerta' }); } leerSuyos(); } } }] : [])); }
     });
     doc.addEventListener('change', e => { if (e.target.matches('[data-file]')) { const fs = [...e.target.files]; e.target.value = ''; subir(fs); } });
     ['dragover', 'dragleave', 'drop'].forEach(t => doc.addEventListener(t, e => { const z = S.$('[data-suelta]', doc); if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); if (z) z.classList.toggle('encima', t === 'dragover'); if (t === 'drop') subir(e.dataTransfer.files); }));

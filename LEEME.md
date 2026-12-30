@@ -86,7 +86,7 @@ python -m http.server 8765 --directory docs
 
 1. **Supabase**: crear un proyecto gratuito. En «SQL Editor», ejecutar `supabase/esquema.sql` y después
    `supabase/migrations/20261222090000_mis_subastas.sql`, `20261227145455_nombres_desde_supabase.sql`,
-   `20261227172304_pizarra.sql` y `20261228211320_gastos.sql`.
+   `20261227172304_pizarra.sql`, `20261228211320_gastos.sql` y `20261230081232_nombre_de_archivos.sql`.
 2. En «Authentication → Sign In / Providers», desactivar «Allow new users to sign up».
 3. En «Authentication → Users → Add user», crear los usuarios con su email y contraseña («Auto Confirm User»).
    Salen solos en la ventana «Equipo» de la web, con la primera parte de su correo. El nombre se les pone en «Table Editor →
@@ -112,6 +112,9 @@ escribe algo en ella o se pulsa «Guardar en Mis pujas».
   `esquema.sql`). La migración va antes que la web: sin ella la pestaña da error.
 - Comentar y subir archivos: cualquier usuario con sesión, firmado con su nombre de la tabla `perfiles` (lo pone el titular en
   Supabase o cada uno desde el menú de la cuenta). El autor lo pone la base de datos: nadie puede firmar como otro. Añadir subastas, cambiar su estado, la proforma y las tablas: `editores`.
+- Cambiar el nombre de un archivo subido (en sus tres puntos o en el aviso al subirlo): quien lo subió o `editores`, los mismos que
+  pueden borrarlo. La terminación (.pdf, .jpg…) no se toca: por ella sabe la web cómo abrirlo. Prueba de los permisos, en un
+  Postgres local: `supabase/pruebas/prueba_archivos.sql`.
 - Puja máxima recomendada: la más alta con la que se cumplen los objetivos puestos en la proforma (rentabilidad si se vende,
   rentabilidad neta anual si se alquila; con los dos, manda el más exigente), menos el margen de seguridad. Sale solo de las
   cifras escritas: no hay valores por defecto, y avisa de los conceptos sin rellenar.
