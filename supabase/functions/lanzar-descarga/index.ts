@@ -99,6 +99,13 @@ Deno.serve(async (req) => {
     let usuario: { id?: string };
     try { usuario = await supabase("/auth/v1/user", jwt); } catch (_) { return respuesta({ error: "la sesión no es válida" }, 401, origen); }
     if (!usuario.id) return respuesta({ error: "la sesión no es válida" }, 401, origen);
+    // Un JWT OAuth del conector de consulta nunca debe lanzar acciones privilegiadas.
+    // Este JWT ya ha sido comprobado por Auth; aun así, ante datos inválidos se deniega.
+    try {
+      const claims = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      if (claims.client_id != null) return respuesta({ error: "usa la web de SeMá para ejecutar esta acción" }, 403, origen);
+    } catch (_) { return respuesta({ error: "la sesión no es válida" }, 401, origen); }
+
     const ed = await supabase("/rest/v1/editores?select=user_id&user_id=eq." + encodeURIComponent(usuario.id));
     if (!Array.isArray(ed) || !ed.length) return respuesta({ error: "solo los editores pueden lanzar la descarga" }, 403, origen);
 
@@ -121,3 +128,4 @@ Deno.serve(async (req) => {
     return respuesta({ error: String((e as Error)?.message ?? e).slice(0, 200) }, 500, origen);
   }
 });
+
